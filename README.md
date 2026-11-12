@@ -1,2 +1,222 @@
 # AnalyzingRobotLearning
 Analyzing how RL used to train agentic models changes the model's representation space. Class Project for CS291K-UCSB
+
+## Baseline: a pretrained LLM acting in MiniGrid
+
+The baseline uses a pretrained LLM (default `Qwen/Qwen2.5-1.5B-Instruct`) as the policy for a BabyAI task in MiniGrid (`BabyAI-GoToRedBallNoDists-v0`, "go to the red ball"). Each step, the model gets the instruction, a text rendering of the agent's partial view, and its recent actions, and outputs exactly one action. MiniGrid handles every state transition and decides whether the task succeeded.
+
+Every trajectory is saved with the exact prompt, the raw output, the generated token IDs and their logprobs, rewards, and termination info, so the same rollouts can later be fed to GRPO. No training happens here yet. For the design spec see `baseline.md`; for the implementation plan see `docs/baseline_plan.md`.
+
+```
+environments/minigrid_wrapper.py      env create/reset/step; exposes only agent-visible obs
+environments/observation_encoder.py   deterministic obs -> text (format documented in the file)
+policy/prompt.py                      system/user prompt construction (PROMPT_VERSION)
+policy/action_parser.py               JSON action parsing + validation
+policy/llm.py                         VLLMPolicy (primary), HFPolicy (fallback), test policies
+evaluation/run_episode.py             interaction loop; K rollouts per task condition, batched
+evaluation/metrics.py                 success rate, lengths, invalid rate, latency, tokens
+runner/config.py                      every setting + default, defined once (stdlib only)
+runner/run.py                         runs experiments: load model once, play seeds x K rollouts, save
+run.sh                                one entry point for versioned experiments (configs/<name>.json)
+configs/*.json                        experiment configs; runs sharing a model run in one Slurm job
+slurms/_job.slurm, slurms/resolve.py  the one job template + config validator/grouper used by run.sh
+tests/test_baseline.py                CPU-only tests (no model needed)
+```
+
+## Environment setup on V100 (Tesla V100, sm_70) GPUs
+
+V100s are compute capability 7.0, and that drives a few choices:
+
+- **fp16 only.** V100 has no bf16, so everything runs with `dtype=float16`. That is the default throughout this repo.
+- **No FlashAttention-2.** FA2 needs sm_80 or newer. vLLM falls back to a Volta-compatible attention backend automatically, so there's nothing to configure.
+- **Pin `vllm==0.18.1`.** Support for sm_70 differs between vLLM releases, and 0.18.1 is known to work on these nodes. It installs its own CUDA 12.8 build of torch, so don't install torch separately. The GPU driver has to support CUDA 12.8. Our nodes run driver 580.x, which does.
+- **Memory.** The 1.5B model in fp16 is about 3 GB. vLLM reserves `--gpu-memory-utilization` of the card (0.85 by default) for weights plus KV cache, which is plenty on a 16 GB or 32 GB V100.
+
+Steps:
+
+```bash
+# 1. On the login node (it has internet; GPU nodes may not)
+cd AnalyzingRobotLearning
+uv venv .venv --python 3.11          # or: python3.11 -m venv .venv
+source .venv/bin/activate
+uv pip install -r requirements.txt   # or: pip install -r requirements.txt
+
+# 2. Pre-download the model into the shared HF cache (~3 GB)
+python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-1.5B-Instruct')"
+
+# 3. Sanity checks that don't need a GPU
+python -m pytest                     # all tests run on CPU
+python -m runner.run --model-backend random --seeds 0-4
+
+# 4. On a V100: a quick end-to-end check through the experiment runner
+./run.sh smoke --tag setup_check      # 3 short Slurm jobs; results in results/smoke_setup_check/
+
+# or interactively
+srun -p gpu --gres=gpu:1 --mem=32G -t 60 --pty bash
+source .venv/bin/activate
+nvidia-smi                           # expect "Tesla V100-..."
+python -m runner.run --seeds 0
+```
+
+Troubleshooting on V100:
+- `Bfloat16 is only supported on GPUs with compute capability of at least 8.0`: some path didn't get `float16`. Pass `--dtype float16`, which is already the default.
+- CUDA OOM when vLLM starts: lower `--gpu-memory-utilization`, for example to 0.5, especially if another process is sharing the GPU.
+- `no kernel image is available for execution on the device`: the installed torch/vLLM wasn't built for sm_70. Reinstall from `requirements.txt` instead of picking up a newer vLLM.
+- No GPU at all: `--model-backend hf --model-device cpu` (or `"model": {"backend": "hf", "device": "cpu"}` with `./run.sh --local`) runs the same loop on CPU in fp32. It's slow (a few seconds per step) but useful for debugging.
+
+## Running experiments (versioned)
+
+Versioned experiments go through `./run.sh`, which follows the same layout as `rust-ML-runtime/vllm_playground`. Each experiment is a config file `configs/<name>.json`.
+
+**Runs that share a model are grouped into one Slurm job** (one GPU). The job loads the model into vLLM once, then runs that model's runs one after another, in config order. CoT on/off, K, temperature, seeds and env settings all change per run on the same loaded engine. Different models become separate jobs, which run in parallel. For example, `smoke_models` (3 models × 3 runs) is 3 jobs.
+
+If one run fails, the job writes `error.txt` in that run's folder and continues with the next run. Each job compiles kernels into its own node-local cache in `/tmp`. The shared `~/.triton` cache on BeeGFS raced when two jobs compiled the same kernel at the same moment.
+
+```bash
+./run.sh --list                         # list experiments
+./run.sh --dry-run baseline_v1          # show the jobs, the runs in each, their args and sbatch flags
+./run.sh baseline_v1                    # submit every run -> results/baseline_v1/<run>/
+./run.sh baseline_v1 --only cot_greedy  # just one run (repeatable)
+./run.sh baseline_v1 --tag v2           # new copy in results/baseline_v1_v2/
+./run.sh --local debug_random           # run inline on this node (no Slurm)
+./run.sh --after 12345 baseline_v1      # start only after job 12345 succeeds
+```
+
+Results are never overwritten:
+- `run.sh` refuses if `results/<name>[_<tag>]/<run>/` already exists, or if the config changed since that experiment was first submitted. Use `--tag` for a new version.
+- Each experiment directory keeps a copy of its config as `experiment.json`.
+- Each run directory gets `config.json`, `episodes.jsonl`, `metrics.json`, `env.txt` (GPU, driver, package versions), `git.txt` (commit and uncommitted files, recorded at submit time), and `error.txt` if the run failed.
+- Each job gets `results/<name>[_<tag>]/_jobs/<job>_<time>/` with `spec.json` (the runs and their exact arguments), `env.txt` and the Slurm log.
+- Every run is appended to `configs/runs.tsv` with its job ID.
+
+Commit before running real experiments, so `git.txt` points at exactly the code that ran.
+
+Config format. Every setting and its default is defined once, in `runner/config.py`. The config schema, the validation in `slurms/resolve.py`, the CLI flags of `runner/run.py` and the defaults used by the library code all come from there. To add a setting, add one field there. Unknown keys and wrong types are errors, so typos fail at submit time:
+
+```json
+{
+  "description": "one line shown by --list",
+  "notes": "free text: why, what you expect, what changed",
+  "seed": 0,
+  "model": {"id": "Qwen/Qwen2.5-1.5B-Instruct", "backend": "vllm", "dtype": "float16",
+            "revision": null, "gpu_memory_utilization": 0.85, "max_model_len": 8192, "device": "cuda"},
+  "env":   {"id": "BabyAI-GoToRedBallNoDists-v0", "obs_format": "grid", "history_format": "pairs",
+            "history_len": null, "max_steps": 64, "max_retries": 2,
+            "allowed_actions": ["TURN_LEFT", "..."]},
+  "slurm": {"partition": "gpu", "gpus": 1, "cpus": 8, "mem": "48G", "time": "2:00:00"},
+  "runs": [
+    {"name": "act_greedy", "seeds": "0-19"},
+    {"name": "cot_greedy", "seeds": "0-19", "reasoning": true},
+    {"name": "groups_k8",  "seeds": "0-19", "k": 8, "temperature": 1.0},
+    {"name": "q7b_act",    "seeds": "0-19", "model": {"id": "Qwen/Qwen2.5-7B-Instruct"}}
+  ]
+}
+```
+
+- Every key except `seed` and `runs` has a default; those defaults are the values shown above.
+- Run keys: `name`, `seeds`, `k`, `temperature` (0 means greedy), `top_p`, `reasoning`, `max_new_tokens`, and `seed`.
+- A run can pass its own `model` and/or `env` object to override the top-level ones. A run with a different `model` goes into a different job; in the example, `q7b_act` is a second job.
+- `slurm` sets the resources for **each job**, so `time` has to cover all the runs grouped into that job. Per-run `slurm` keys are rejected.
+- Rollout k of env seed s samples with seed `seed + 1000*s + k`, so a config fixes every sampling seed. How exactly results reproduce:
+  - **Greedy runs:** identical when rerun with the same job grouping. Regrouped runs can split at near-ties; we saw one at step 33 of a CoT run.
+  - **Sampled runs:** vLLM's seeded sampling isn't bit-exact across separate jobs, because tiny GPU floating-point differences can flip a token when the random draw lands near a boundary. In a check, 3 of 4 rollouts matched token for token over 64 steps, and one diverged at step 12. Compare sampled runs statistically, not token by token.
+
+### Ad-hoc runs
+
+For quick debugging outside the versioned system, call the CLI directly. It writes to `runs/<timestamp>_<tag>/`.
+
+```bash
+python -m runner.run --seeds 0-19 --reasoning
+python -m runner.run --model-backend hf --model-device cpu --seeds 0 --env-max-steps 20
+python -m runner.run --help     # every setting, generated from runner/config.py
+```
+
+Each run directory contains:
+- `config.json`: args, model id and revision, generation settings, prompt/encoder versions, package versions, git commit.
+- `episodes.jsonl`: one trajectory per line.
+- `metrics.json`: success rate, episode length, invalid-output rate, termination reasons, per-step and per-episode latency, token usage, and the number of groups with mixed success.
+
+`--k` runs K rollouts from the same env seed. At each step, the prompts of all active rollouts go to the model in a single batched vLLM call. `--reasoning` asks the model to think in `<think>...</think>` before giving its action. Previous thoughts are not fed back into the history.
+
+### Observation format (`ENCODER_VERSION = "v2"`, default `obs_format: "grid"`)
+
+MiniGrid gives the agent `obs = {"image": uint8[7,7,3], "direction": 0-3, "mission": str}` from `env.reset()` / `env.step()`. The image is the agent's egocentric 7×7 view cone, with an (object, color, state) triple per cell.
+
+We draw that view the way MiniGrid's `pprint_grid()` draws the full map, but we crop it to what the agent can see and rotate it so north is up. Only `image` and `direction` are used; the agent's position and the full map are never included. Here is seed 0, with the agent facing west:
+
+```
+WG  AR
+WG
+WG
+WG          <<
+WG
+WGWGWGWGWGWGWG
+..............
+You are facing: west
+You are carrying: nothing
+```
+
+- Each cell is 2 characters: an object letter followed by a color letter (`WG` grey wall, `AR` red ball, `KB` blue key, `DP` closed purple door, `__` open door).
+- Two spaces mean empty floor. `..` is a cell the agent can't see, either because something blocks it or because it's outside the view.
+- The agent's cell is its facing arrow: `^^` north, `>>` east, `VV` south, `<<` west.
+- The 7×7 window extends up to 6 cells ahead and 3 to each side, so the agent sits on the edge of the window it faces away from.
+- The system prompt includes a dictionary (as JSON) of every code that can appear, such as `"AR": "red ball"` and `"  ": "empty floor"`. It's generated by `grid_legend()` from the same symbol table the encoder uses, so the two can't drift apart.
+- One quirk inherited from `pprint_grid`: green and grey are both `G`, so the dictionary lists both meanings (`"AG": "green or grey ball"`). Walls are always grey (`WG`).
+
+`obs_format: "text"` keeps the earlier prose version ("red ball: 4 steps ahead, 3 steps to your right") so the two can be compared. Both formats are deterministic, and both are documented in `environments/observation_encoder.py`.
+
+### History (`PROMPT_VERSION = "v4"`, default `history_format: "pairs"`)
+
+The model is stateless: every step is a fresh system + user message. Its memory is the history block in the user message: the **view it had and the action it took at every previous step** of the episode, oldest first, followed by the current view.
+
+The history is how the model keeps track of things across many steps, such as a door it saw early on or a key it already picked up. The mission line is repeated every step, so the objective itself is never lost, but what the agent has seen and done is only available through the history.
+
+```
+Mission: go to the red ball
+
+Previous steps (oldest first):
+
+Step 0 view:
+WG  AR
+...
+You are facing: west
+You are carrying: nothing
+Step 0 action: MOVE_FORWARD
+
+Step 1 view:
+...
+Step 1 action: MOVE_FORWARD
+
+Current step 2 view (north is up):
+...
+```
+
+- `history_len: null` (the default) means all previous steps. Setting a number N shows only the last N steps, and the header then reads `Previous steps (last N of 23, oldest first):`. This is useful for comparisons or for much longer environments.
+- Only executed actions appear. Invalid outputs show up only as the correction note on a retry.
+- CoT thoughts are not carried over.
+- Each step adds ~53 tokens. Prompts grow from ~610 tokens at step 0 to ~4,000 at step 63, the longest an episode can run in this env. That's under `max_model_len: 8192`, set in the config's `model` block; the models themselves support 32,768.
+- History comes before the current view, so with full history the prompt only ever grows. vLLM reuses its prefix cache for almost all of it, which keeps long episodes cheap.
+- `history_format: "actions"` gives the earlier action-names-only history, reproducing prompt v3 exactly, for comparison.
+
+### Action format and invalid outputs
+
+The model must output `{"action": "<NAME>"}`, where NAME is one of `TURN_LEFT, TURN_RIGHT, MOVE_FORWARD, PICKUP, DROP, TOGGLE, DONE`. These map to MiniGrid's `Actions` 0–6. In GoTo tasks only the first three do anything.
+
+If an output doesn't parse, the env is not stepped. The model is re-prompted with a correction note up to 2 times. If it's still invalid, the episode ends as `invalid_termination`. Every attempt is logged.
+
+### Trajectory schema (one JSON line per episode)
+
+```
+meta:    env_id, env_kwargs, env_max_steps, env_seed, group_id, rollout_idx, sample_seed,
+         instruction, initial_obs_text, initial_debug_state, final_debug_state
+steps[]: t, obs_text, action_name, action_id, reward, terminated, truncated, latency_s,
+         attempts[]: messages, prompt_text, prompt_token_ids, raw_output, thought,
+                     token_ids, logprobs, finish_reason, n_prompt_tokens,
+                     n_completion_tokens, latency_s, batch_size, parse_ok, parse_error
+summary: success, termination_reason, length, total_reward, invalid_count, n_attempts,
+         episode_latency_s, model_latency_s, n_prompt_tokens, n_completion_tokens
+```
+
+- `logprobs[i]` is the log-probability of `token_ids[i]` under the model's raw next-token distribution, before any temperature or top-p. HF and vLLM compute it the same way.
+- The `*_debug_state` fields hold the full env state for analysis only. They are never shown to the policy.
+- `termination_reason` is one of `success | env_terminated | env_truncated | step_limit | invalid_termination`.

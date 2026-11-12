@@ -1,0 +1,10 @@
+{
+  "description": "Quick end-to-end GPU check (~5 min, 1 GPU): one greedy episode per mode plus one K=4 group. Run with --tag <something>.",
+  "seed": 0,
+  "slurm": {"time": "0:20:00"},
+  "runs": [
+    {"name": "act_1ep", "seeds": "0"},
+    {"name": "cot_1ep", "seeds": "0", "reasoning": true},
+    {"name": "group_k4", "seeds": "0", "k": 4, "temperature": 1.0}
+  ]
+}
