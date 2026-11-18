@@ -1,0 +1,26 @@
+{
+  "description": "First GRPO run (skeleton, not run yet): LoRA r16 on Qwen2.5-1.5B-Instruct, BabyAI GoToRedBallNoDists, 16 seeds x K=8 per iteration, action-only",
+  "notes": "Kept in configs/grpo/ so run.sh --list / resolve.py do not pick it up (they do not know the grpo section yet). Launch with python -m training.train configs/grpo/grpo_v0.json. history_len 16 instead of full history to bound training sequence length (~1.4k tokens instead of up to ~4k); revisit once the memory/throughput numbers are known. Because of that, the iteration-0 eval is NOT the same setting as baseline_v1 (full history); rerun the baseline with history_len 16 for a like-for-like starting point.",
+  "seed": 0,
+  "model": {"id": "Qwen/Qwen2.5-1.5B-Instruct", "backend": "vllm", "dtype": "float16"},
+  "env": {"id": "BabyAI-GoToRedBallNoDists-v0", "obs_format": "grid", "history_format": "pairs",
+          "history_len": 16, "max_steps": 64},
+  "grpo": {
+    "iterations": 200,
+    "seeds_per_iteration": 16,
+    "k": 8,
+    "reasoning": false,
+    "reward": "env",
+    "advantage_scale": "group_std",
+    "adapter": "lora",
+    "lora_rank": 16,
+    "learning_rate": 1e-5,
+    "minibatch_size": 64,
+    "micro_batch_size": 2,
+    "kl_coef": 0.04,
+    "loss_aggregation": "token_mean",
+    "eval_every": 10,
+    "eval_seeds": "0-19",
+    "save_every": 1
+  }
+}

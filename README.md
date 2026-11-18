@@ -21,6 +21,9 @@ run.sh                                one entry point for versioned experiments 
 configs/*.json                        experiment configs; runs sharing a model run in one Slurm job
 slurms/_job.slurm, slurms/resolve.py  the one job template + config validator/grouper used by run.sh
 tests/test_baseline.py                CPU-only tests (no model needed)
+training/                             GRPO skeleton (untested; see docs/grpo_plan.md)
+configs/grpo/                         GRPO configs (python -m training.train <config>; not run.sh yet)
+tests/test_grpo.py                    CPU tests for advantages, samples, batching and the GRPO loss
 ```
 
 ## Environment setup on V100 (Tesla V100, sm_70) GPUs
