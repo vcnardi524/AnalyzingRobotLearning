@@ -1,14 +1,15 @@
-"""The trainable model: HF transformers + LoRA, fp16 on a V100 (UNTESTED SKELETON).
+"""The trainable model: HF transformers + LoRA.
 
-V100 constraints (README): no bf16, so the frozen base weights are fp16, the LoRA weights are fp32
-(peft upcasts adapters by default), forward/backward run under fp16 autocast, and a GradScaler
-guards against fp16 gradient underflow.
+Precision follows model.dtype. The frozen base weights are kept in that dtype and the LoRA weights
+in fp32 (peft upcasts adapters by default). Forward/backward run under autocast. On H200 (styx) use
+bfloat16, which needs no loss scaling. On V100 (float16 only) a GradScaler guards against fp16
+gradient underflow.
 
 The reference model for the KL term is the same network with the adapter switched off
 (``model.disable_adapter()``), so it costs no extra memory. With ``adapter="full"`` we would need
 a second frozen copy (~3 GB for 1.5B): not implemented.
 
-Needs ``peft`` (not in requirements.txt yet; pin a version compatible with transformers 4.57).
+Needs ``peft`` (pinned in requirements.txt).
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ class Learner:
         from policy.llm import resolve_model_revision
 
         self.torch, self.grpo, self.device, self.seed = torch, grpo, device, seed
+        self.dtype = getattr(torch, model_cfg.dtype)
         self.path, self.revision = resolve_model_revision(model_cfg.id, model_cfg.revision)
         self.tokenizer = AutoTokenizer.from_pretrained(self.path)
         self.pad_id = self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else 0
@@ -48,12 +50,12 @@ class Learner:
             self.model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         trainable = [p for p in self.model.parameters() if p.requires_grad]
         self.optimizer = torch.optim.AdamW(trainable, lr=grpo.learning_rate, weight_decay=0.0)
-        self.scaler = torch.amp.GradScaler("cuda")
+        self.scaler = torch.amp.GradScaler("cuda", enabled=self.dtype == torch.float16)
         self.n_updates = 0
 
     # ---------------------------------------------------------------- helpers
     def _autocast(self):
-        return self.torch.autocast("cuda", dtype=self.torch.float16)
+        return self.torch.autocast("cuda", dtype=self.dtype)
 
     def _to_device(self, batch: dict) -> dict:
         return {k: v.to(self.device) for k, v in batch.items()}
@@ -129,13 +131,34 @@ class Learner:
         return out
 
     # ---------------------------------------------------------------- checkpoints
-    def save_checkpoint(self, path: str) -> str:
-        """Save the LoRA adapter (adapter_config.json + weights, a few tens of MB).
+    def save_checkpoint(self, path: str, with_state: bool = False) -> str:
+        """Save the LoRA adapter (adapter_config.json + adapter_model.safetensors).
 
         This directory is what (a) the vLLM rollout engine loads as a LoRARequest and (b) the
-        representation analysis loads on top of the base model. TODO: also save optimizer +
-        scaler state and the iteration number so a killed Slurm job can resume.
+        representation analysis loads on top of the base model. with_state=True also saves the
+        optimizer/scaler state (training_state.pt) so a stopped job can resume exactly.
+        The state is written to a temp file and then renamed, so a kill mid-write can't leave a
+        half-written state behind.
         """
         os.makedirs(path, exist_ok=True)
         self.model.save_pretrained(path)
+        if with_state:
+            tmp = os.path.join(path, "training_state.pt.tmp")
+            self.torch.save({"optimizer": self.optimizer.state_dict(), "scaler": self.scaler.state_dict(),
+                             "n_updates": self.n_updates}, tmp)
+            os.replace(tmp, os.path.join(path, "training_state.pt"))
         return path
+
+    def load_checkpoint(self, path: str) -> None:
+        """Resume: load adapter weights and (if present) optimizer/scaler state from save_checkpoint."""
+        from peft import set_peft_model_state_dict
+        from safetensors.torch import load_file
+
+        set_peft_model_state_dict(self.model, load_file(os.path.join(path, "adapter_model.safetensors"),
+                                                        device=self.device))
+        state_path = os.path.join(path, "training_state.pt")
+        if os.path.exists(state_path):
+            state = self.torch.load(state_path, map_location=self.device)
+            self.optimizer.load_state_dict(state["optimizer"])
+            self.scaler.load_state_dict(state["scaler"])
+            self.n_updates = state["n_updates"]

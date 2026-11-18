@@ -1,13 +1,13 @@
 """GRPO settings and their defaults, defined once (same pattern as runner/config.py).
 
-Standard library only. A GRPO config file looks like a baseline config with a "grpo" section
-instead of "runs" (see configs/grpo/grpo_v0.json):
+Standard library only (train.sh validates configs on the login node with ``python3 -I``). A GRPO
+config file:
 
     {"description": "...", "notes": "...", "seed": 0,
-     "model": {...ModelConfig...}, "env": {...EnvConfig...}, "grpo": {...GRPOConfig...}}
+     "model": {...ModelConfig...}, "env": {...EnvConfig...},
+     "grpo":  {...GRPOConfig...},  "slurm": {...SlurmConfig...}}
 
-Not wired into slurms/resolve.py / run.sh yet (they would reject the "grpo" key). Until then,
-training is launched with ``python -m training.train <config>``. See docs/grpo_plan.md, "Integration".
+Launch with ./train.sh <config name> (configs/grpo/<name>.json). See docs/grpo_plan.md.
 """
 
 from __future__ import annotations
@@ -16,10 +16,12 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from runner.config import (ConfigError, EnvConfig, ModelConfig, _check_choices, _opt, from_dict,
-                           parse_seeds)
+from runner.config import (ConfigError, EnvConfig, ModelConfig, SlurmConfig, _check_choices, _opt,
+                           from_dict, parse_seeds)
 
-REWARD_SOURCES = ("env", "success")
+REWARD_SOURCES = ("env", "success", "shaped")
+SHAPINGS = ("none", "distance", "semantic")  # implemented in training/rewards.py
+ADVANTAGE_MODES = ("episode", "gigpo")
 ADVANTAGE_SCALES = ("group_std", "none")
 LOSS_AGGREGATIONS = ("token_mean", "sequence_mean")
 INVALID_ATTEMPT_POLICIES = ("episode_advantage", "drop")
@@ -29,8 +31,8 @@ ADAPTERS = ("lora", "full")
 @dataclass
 class GRPOConfig:
     # ---------------------------------------------------------------- rollouts (one iteration)
-    iterations: int = _opt(200, "collect -> update cycles", kind=int)
-    seeds_per_iteration: int = _opt(16, "env seeds (task conditions) per iteration = GRPO groups", kind=int)
+    iterations: int = _opt(80, "collect -> update cycles", kind=int)
+    seeds_per_iteration: int = _opt(8, "env seeds (task conditions) per iteration = GRPO groups", kind=int)
     k: int = _opt(8, "rollouts per env seed (GRPO group size)", kind=int)
     train_seed_start: int = _opt(100_000, "train env seeds come from [start, start + pool), disjoint "
                                           "from the eval seeds", kind=int)
@@ -41,79 +43,100 @@ class GRPOConfig:
     reasoning: bool = _opt(False, "chain of thought during training rollouts", kind=bool)
 
     # ---------------------------------------------------------------- reward / advantage
-    reward: str = _opt("env", "env: BabyAI reward 1 - 0.9*steps/max_steps on success, else 0; "
-                              "success: 1/0", kind=str, choices=REWARD_SOURCES)
+    shaping: str = _opt("none", "dense reward shaping (training/rewards.py)", kind=str, choices=SHAPINGS)
+    shaping_coef: float = _opt(1.0, "multiplies the shaping term", kind=float)
+    reward: str = _opt("shaped", "episode return for the episode-level advantage: env (BabyAI sparse "
+                                 "reward), success (1/0) or shaped (env + shaping)", kind=str,
+                       choices=REWARD_SOURCES)
+    advantage_mode: str = _opt("gigpo", "episode: one advantage per episode (GRPO); gigpo: + step-level "
+                                        "advantage among identical states (needs full_grid + history none)",
+                               kind=str, choices=ADVANTAGE_MODES)
+    step_gamma: float = _opt(0.95, "gigpo: discount for step-level returns-to-go", kind=float)
+    step_weight: float = _opt(1.0, "gigpo: weight of the step-level advantage", kind=float)
     advantage_scale: str = _opt("group_std", "group_std: (r - mean)/std (GRPO); none: r - mean "
                                              "(Dr. GRPO)", kind=str, choices=ADVANTAGE_SCALES)
-    drop_zero_advantage: bool = _opt(True, "skip trajectories whose advantage is 0 (all-same groups)",
-                                     kind=bool)
+    drop_zero_advantage: bool = _opt(True, "skip samples whose advantage is exactly 0", kind=bool)
     invalid_attempts: str = _opt("episode_advantage", "invalid (unparseable) attempts: train on them "
-                                 "with the episode's advantage, or drop them", kind=str,
+                                 "with the step's advantage, or drop them", kind=str,
                                  choices=INVALID_ATTEMPT_POLICIES)
 
     # ---------------------------------------------------------------- what gets trained
-    adapter: str = _opt("lora", "lora: train a LoRA adapter (fits a V100, cheap checkpoints); "
-                                "full: all weights (not implemented)", kind=str, choices=ADAPTERS)
-    lora_rank: int = _opt(16, kind=int)
-    lora_alpha: int = _opt(32, kind=int)
+    adapter: str = _opt("lora", "lora: train a LoRA adapter; full: all weights (not implemented)",
+                        kind=str, choices=ADAPTERS)
+    lora_rank: int = _opt(64, "higher rank = more room for the representations to move", kind=int)
+    lora_alpha: int = _opt(128, kind=int)
     lora_target_modules: list = _opt(help="modules LoRA is applied to",
                                      factory=lambda: ["q_proj", "k_proj", "v_proj", "o_proj",
                                                       "gate_proj", "up_proj", "down_proj"],
                                      kind="str_list")
 
     # ---------------------------------------------------------------- optimisation
-    learning_rate: float = _opt(1e-5, kind=float)
+    learning_rate: float = _opt(2e-5, kind=float)
     ppo_epochs: int = _opt(1, "passes over one iteration's samples (1 = strictly on-policy)", kind=int)
-    minibatch_size: int = _opt(64, "samples (model calls) per optimizer step", kind=int)
-    micro_batch_size: int = _opt(2, "samples per forward/backward; prompts are up to ~4k tokens", kind=int)
+    minibatch_size: int = _opt(128, "samples (model calls) per optimizer step", kind=int)
+    micro_batch_size: int = _opt(8, "samples per forward/backward", kind=int)
     clip_eps: float = _opt(0.2, "PPO/GRPO ratio clip", kind=float)
-    kl_coef: float = _opt(0.04, "KL penalty to the frozen reference model (0 disables it and the "
-                                "reference forward pass)", kind=float)
+    kl_coef: float = _opt(0.0, "KL penalty to the frozen pretrained model (0 also skips the reference "
+                               "forward pass; a KL anchor would also limit representation change)",
+                          kind=float)
     loss_aggregation: str = _opt("token_mean", "token_mean: every completion token weighs the same "
                                  "(DAPO); sequence_mean: every model call weighs the same (GRPO paper)",
                                  kind=str, choices=LOSS_AGGREGATIONS)
     max_grad_norm: float = _opt(1.0, kind=float)
     recompute_old_logprobs: bool = _opt(True, "recompute old logprobs with the training model instead "
-                                        "of trusting vLLM's (fp16 numerics differ between engines)",
-                                        kind=bool)
+                                        "of trusting vLLM's (numerics differ between engines)", kind=bool)
     gradient_checkpointing: bool = _opt(True, kind=bool)
 
     # ---------------------------------------------------------------- eval / checkpoints / engine
-    eval_every: int = _opt(10, "greedy eval on eval_seeds every N iterations (0 = never)", kind=int)
-    eval_seeds: str = _opt("0-19", "same seeds as configs/baseline_v1.json, so curves start at the "
-                                   "baseline number", kind=str)
-    save_every: int = _opt(1, "keep a permanent checkpoint every N iterations (for the "
-                              "representation analysis); the rollout engine is synced every iteration",
-                           kind=int)
-    vllm_gpu_memory_utilization: float = _opt(0.3, "vLLM shares the GPU with the training model", kind=float)
+    eval_seeds: str = _opt("0-49", "greedy eval seeds (disjoint from training)", kind=str)
+    checkpoint_schedule: str = _opt("0,1,2,4,8,12,16,24,32,48,64,80",
+                                    "iterations whose LoRA adapter is kept for the representation "
+                                    "analysis, with a greedy eval at each; denser early, where "
+                                    "representations move most. The final iteration is always added.",
+                                    kind=str)
+    vllm_gpu_memory_utilization: float = _opt(0.35, "fraction of the GPU vLLM may take; the training "
+                                              "model shares the same GPU", kind=float)
+    time_budget_h: float = _opt(0.0, "stop cleanly (resumable) once the next iteration would not fit; "
+                                     "0 = no limit. train.sh sets it from slurm.time", kind=float)
 
     def validate(self, where: str) -> None:
         _check_choices(self, where)
         if self.k < 2:
             raise ConfigError(f"{where}: k must be >= 2 (a group of 1 has advantage 0)")
         if self.temperature != 1.0 or self.top_p != 1.0:
-            # policy/llm.py records RAW logprobs (no temperature / top-p). They equal the sampling
-            # distribution only at T=1, top_p=1. Supporting other values means recomputing logprobs
-            # under logits/T and handling the top-p truncation -- not worth it for now.
+            # policy/llm.py records RAW logprobs (no temperature / top-p); they equal the sampling
+            # distribution only at T=1, top_p=1.
             raise ConfigError(f"{where}: temperature and top_p must both be 1.0 for training")
         if self.minibatch_size < 1 or self.micro_batch_size < 1 or self.ppo_epochs < 1:
             raise ConfigError(f"{where}: minibatch_size, micro_batch_size and ppo_epochs must be >= 1")
         if self.clip_eps <= 0 or self.kl_coef < 0 or self.learning_rate <= 0:
             raise ConfigError(f"{where}: clip_eps and learning_rate must be > 0, kl_coef >= 0")
+        if not 0 < self.step_gamma <= 1:
+            raise ConfigError(f"{where}: step_gamma must be in (0, 1]")
         if self.seeds_per_iteration > self.train_seed_pool:
             raise ConfigError(f"{where}: seeds_per_iteration exceeds train_seed_pool")
-        eval_seeds = set(parse_seeds(self.eval_seeds))
+        try:
+            eval_seeds = set(parse_seeds(self.eval_seeds))
+            self.checkpoints()
+        except ValueError:
+            raise ConfigError(f"{where}: eval_seeds / checkpoint_schedule must look like '0-49' or '0,1,2'") from None
         if any(self.train_seed_start <= s < self.train_seed_start + self.train_seed_pool for s in eval_seeds):
             raise ConfigError(f"{where}: eval_seeds overlap the training seed pool")
         if not 0 < self.vllm_gpu_memory_utilization < 1:
             raise ConfigError(f"{where}: vllm_gpu_memory_utilization must be in (0, 1)")
+        if self.shaping != "none" and self.reward != "shaped" and self.advantage_mode == "episode":
+            raise ConfigError(f"{where}: shaping {self.shaping!r} has no effect with reward={self.reward!r} "
+                              f"and advantage_mode='episode'")
+
+    def checkpoints(self) -> set[int]:
+        return {i for i in parse_seeds(self.checkpoint_schedule) if i <= self.iterations} | {0, self.iterations}
 
 
-TOP = {"description", "notes", "seed", "model", "env", "grpo"}
+TOP = {"description", "notes", "seed", "model", "env", "grpo", "slurm"}
 
 
-def load(path: str | Path) -> tuple[ModelConfig, EnvConfig, GRPOConfig, int, dict]:
-    """Read and validate a GRPO config. Returns (model, env, grpo, seed, raw dict)."""
+def load(path: str | Path) -> tuple[ModelConfig, EnvConfig, GRPOConfig, SlurmConfig, int, dict]:
+    """Read and validate a GRPO config. Returns (model, env, grpo, slurm, seed, raw dict)."""
     try:
         raw = json.loads(Path(path).read_text())
     except (OSError, json.JSONDecodeError) as e:
@@ -129,4 +152,10 @@ def load(path: str | Path) -> tuple[ModelConfig, EnvConfig, GRPOConfig, int, dic
         raise ConfigError(f"{path}: model.backend must be vllm for training rollouts")
     env = from_dict(EnvConfig, raw.get("env"), f"{path}: env")
     grpo = from_dict(GRPOConfig, raw.get("grpo"), f"{path}: grpo")
-    return model, env, grpo, raw["seed"], raw
+    slurm = from_dict(SlurmConfig, raw.get("slurm"), f"{path}: slurm")
+    if grpo.advantage_mode == "gigpo" and (env.obs_format != "full_grid" or env.history_format != "none"):
+        raise ConfigError(f"{path}: advantage_mode gigpo needs env obs_format full_grid and history_format "
+                          f"none (identical states must give identical prompts)")
+    if grpo.shaping != "none" and env.obs_format != "full_grid":
+        raise ConfigError(f"{path}: reward shaping is only implemented for the full_grid setup")
+    return model, env, grpo, slurm, raw["seed"], raw

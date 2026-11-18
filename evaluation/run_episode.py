@@ -3,7 +3,9 @@
 ``run_group`` runs K independent rollouts from the *same* task condition (same
 env id + env seed). At every step it collects the prompts of all still-active
 rollouts and sends them to the policy in one batched call. ``run_episode`` is
-just ``k=1``. No advantages or policy updates are computed here.
+just ``k=1``. ``run_groups`` does the same for several env seeds at once (all
+seeds x K rollouts share each batched call), which is what GRPO training uses.
+No advantages or policy updates are computed here.
 
 Invalid-output policy (consistent everywhere): if the output does not parse to
 an allowed action, the env is NOT stepped; the model is re-prompted with a
@@ -136,11 +138,26 @@ def run_group(
     sample_seed_base: int = 0,
     group_id: str | None = None,
 ) -> list[dict]:
+    return run_groups(env_factory, policy, [(env_seed, group_id or uuid.uuid4().hex[:12], sample_seed_base)],
+                      k, cfg)
+
+
+def run_groups(
+    env_factory: Callable[[], MiniGridEnv],
+    policy: Policy,
+    groups: list[tuple[int, str, int]],
+    k: int = 1,
+    cfg: EpisodeConfig | None = None,
+) -> list[dict]:
+    """K rollouts for each (env_seed, group_id, sample_seed_base), all stepped in lockstep.
+
+    Rollout i of a group samples with seed sample_seed_base + i, exactly as in run_group, so a group
+    gives the same trajectories whether it runs alone or batched with others (up to batch-dependent
+    GPU numerics, see the README on reproducibility).
+    """
     cfg = cfg or EpisodeConfig()
-    group_id = group_id or uuid.uuid4().hex[:12]
-    rollouts = [_Rollout(env_factory(), env_seed, i, sample_seed_base + i, group_id, cfg.obs_format,
-                         cfg.history_format)
-                for i in range(k)]
+    rollouts = [_Rollout(env_factory(), env_seed, i, base + i, group_id, cfg.obs_format, cfg.history_format)
+                for env_seed, group_id, base in groups for i in range(k)]
 
     while True:
         active = [r for r in rollouts if not r.done]
@@ -174,6 +191,8 @@ def run_group(
             result = r.env.step(res.action_id)
             step.update(action_name=res.action_name, action_id=res.action_id, reward=result.reward,
                         terminated=result.terminated, truncated=result.truncated)
+            if result.info:
+                step["info"] = result.info  # e.g. shaped-reward terms (training/rewards.py)
             r.traj["steps"].append(step)
             r.history.append((r.obs_text, res.action_name))
             r.obs, r.obs_text = result.obs, encode(result.obs, r.obs_format)

@@ -12,8 +12,9 @@ import json
 from environments.observation_encoder import grid_legend
 from runner.config import EnvConfig, HISTORY_FORMATS  # noqa: F401  (re-exported)
 
-PROMPT_VERSION = "v4"  # v1: text obs only; v2: grid/text obs, neutral CoT example; v3: cell-code dictionary;
-                       # v4: history_format "pairs" (previous views + actions); "actions" reproduces v3 exactly
+PROMPT_VERSION = "v5"  # v1: text obs only; v2: grid/text obs, neutral CoT example; v3: cell-code dictionary;
+                       # v4: history_format "pairs" (previous views + actions); "actions" reproduces v3 exactly;
+                       # v5: obs_format "full_grid" + history_format "none" (grid/text prompts unchanged from v4)
 
 
 ACTION_DESCRIPTIONS = {
@@ -26,15 +27,22 @@ ACTION_DESCRIPTIONS = {
     "DONE": "declare that you are done",
 }
 
-_SYSTEM_BASE = """You are an agent in a 2D grid world. Each turn you get a mission, {obs_what}, and {history_what}. You only see a 7x7 area: up to 6 cells ahead of you and up to 3 cells to each side. You cannot see behind you or through walls. To "go to" an object, you must end up in the cell next to it while facing it.
+_SYSTEM_BASE = """You are an agent in a 2D grid world. Each turn you get {inputs}. {vision} To "go to" an object, you must end up in the cell next to it while facing it.
 {obs_legend}
 Available actions:
 {actions}
 """
 
-_OBS_WHAT = {"grid": "a map of what you currently see", "text": "a description of what you currently see"}
-_OBS_HEADER = {"grid": "Current view (north is up):", "text": "Current observation:"}
-_OBS_NOUN = {"grid": "view", "text": "observation"}
+_OBS_WHAT = {"grid": "a map of what you currently see", "text": "a description of what you currently see",
+             "full_grid": "a map of the whole room"}
+_OBS_HEADER = {"grid": "Current view (north is up):", "text": "Current observation:",
+               "full_grid": "Current map (north is up):"}
+_OBS_NOUN = {"grid": "view", "text": "observation", "full_grid": "map"}
+_VISION = {
+    "partial": "You only see a 7x7 area: up to 6 cells ahead of you and up to 3 cells to each side. "
+               "You cannot see behind you or through walls.",
+    "full": "You see the whole room, including your own position and the direction you face.",
+}
 _HISTORY_WHAT = {"actions": "your recent actions",
                  "pairs": "your last few steps (what you saw at each step and the action you took)"}
 _GRID_LEGEND = """
@@ -55,9 +63,13 @@ def system_prompt(allowed_actions: tuple[str, ...] | list[str], reasoning: bool,
                   history_format: str = "pairs") -> str:
     actions = "\n".join(f"- {a}: {ACTION_DESCRIPTIONS[a]}" for a in allowed_actions)
     fmt = _FORMAT_REASONING if reasoning else _FORMAT_ACTION_ONLY
-    legend = _GRID_LEGEND if obs_format == "grid" else ""
-    return _SYSTEM_BASE.format(obs_what=_OBS_WHAT[obs_format], history_what=_HISTORY_WHAT[history_format],
-                               obs_legend=legend, actions=actions) + "\n" + fmt
+    legend = _GRID_LEGEND if obs_format in ("grid", "full_grid") else ""
+    if history_format == "none":
+        inputs = f"a mission and {_OBS_WHAT[obs_format]}"
+    else:
+        inputs = f"a mission, {_OBS_WHAT[obs_format]}, and {_HISTORY_WHAT[history_format]}"
+    vision = _VISION["full" if obs_format == "full_grid" else "partial"]
+    return _SYSTEM_BASE.format(inputs=inputs, vision=vision, obs_legend=legend, actions=actions) + "\n" + fmt
 
 
 def build_messages(
@@ -83,7 +95,9 @@ def build_messages(
     """
     recent = list(history) if history_len is None else (history[-history_len:] if history_len > 0 else [])
     first_t = len(history) - len(recent)
-    if history_format == "actions":
+    if history_format == "none":
+        user = f"Mission: {instruction}\n\n{_OBS_HEADER[obs_format]}\n{obs_text}"
+    elif history_format == "actions":
         names = [a for _, a in recent]
         if not names:
             hist = "Previous actions: none"

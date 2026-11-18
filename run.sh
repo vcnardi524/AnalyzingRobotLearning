@@ -86,18 +86,28 @@ record_run() {  # job id, run name, results dir
 }
 
 for j in $(seq 0 $((n_jobs - 1))); do
-    # JOB_KEY RUN_NAMES BACKEND MODEL VENV_PATH PARTITION GPUS CPUS MEM TIME
+    # JOB_KEY RUN_NAMES BACKEND MODEL VENV_PATH PARTITION GPUS GPU_TYPE CPUS MEM TIME
     eval "$("${RESOLVE[@]}" "$conf" --job "$j")"
     sel=()
     for r in $RUN_NAMES; do selected "$r" && sel+=("$r"); done
     [ ${#sel[@]} -eq 0 ] && continue
     job_name="${out_name}:${JOB_KEY}"
+    # resources: typed GPU (e.g. gpu:h200-3g.71gb:1 on styx) and --mem only when the config sets one
+    res=(--partition="$PARTITION" --cpus-per-task="$CPUS" --time="$TIME")
+    [ "$GPUS" -gt 0 ] && res+=(--gres="gpu:${GPU_TYPE:+$GPU_TYPE:}$GPUS")
+    [ -n "$MEM" ] && res+=(--mem="$MEM")
+    if [ "$dry_run" -eq 0 ] && [ "$local_run" -eq 0 ]; then
+        # Ask Slurm to validate the request WITHOUT submitting (bad partition, unknown GPU type, --mem
+        # the node cannot satisfy, ...), before anything is written. Nothing is queued if it fails.
+        check=$(sbatch --test-only "${res[@]}" --wrap=true 2>&1) || {
+            echo "sbatch --test-only rejected ${res[*]}:" >&2; echo "$check" >&2; exit 1; }
+    fi
     spec_json=$("${RESOLVE[@]}" "$conf" --job-spec "$j" "$results" "${sel[*]}")
 
     if [ "$dry_run" -eq 1 ]; then
         echo "== job $JOB_KEY ($BACKEND, $MODEL): ${#sel[@]} run(s) in order: ${sel[*]}"
         "${RESOLVE[@]}" "$conf" --show-job "$j" "${sel[*]}" | sed 's/^/  /'
-        [ "$local_run" -eq 0 ] && echo "  sbatch:  --job-name=$job_name --partition=$PARTITION$([ "$GPUS" -gt 0 ] && echo " --gres=gpu:$GPUS") --cpus-per-task=$CPUS --mem=$MEM --time=$TIME${after:+ --dependency=afterok:$after}"
+        [ "$local_run" -eq 0 ] && echo "  sbatch:  --job-name=$job_name ${res[*]}${after:+ --dependency=afterok:$after}"
         continue
     fi
 
@@ -125,9 +135,7 @@ for j in $(seq 0 $((n_jobs - 1))); do
         continue
     fi
 
-    sb=(--parsable --job-name="$job_name" --partition="$PARTITION"
-        --cpus-per-task="$CPUS" --mem="$MEM" --time="$TIME" --output="$job_dir/slurm-%j.out" --export=ALL)
-    [ "$GPUS" -gt 0 ] && sb+=(--gres="gpu:$GPUS")
+    sb=(--parsable --job-name="$job_name" "${res[@]}" --output="$job_dir/slurm-%j.out" --export=ALL)
     [ -n "$after" ] && sb+=(--dependency="afterok:$after")
     job_id=$(sbatch "${sb[@]}" "$TEMPLATE")
     for r in "${sel[@]}"; do record_run "$job_id" "$r" "$results/$r"; done

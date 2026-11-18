@@ -1,5 +1,6 @@
 """CPU tests for the GRPO data path (no model, no GPU). Torch-only tests skip if torch is missing."""
 
+import json
 import math
 from pathlib import Path
 
@@ -61,8 +62,20 @@ def test_build_samples_rejects_trajectories_without_tokens():
 
 # ---------------------------------------------------------------- config
 def test_example_config_validates():
-    model, env, grpo, seed, _ = TC.load(ROOT / "configs" / "grpo" / "grpo_v0.json")
-    assert grpo.k == 8 and env.history_len == 16 and model.backend == "vllm" and seed == 0
+    for name, shaping in (("pickupdist_7b_distance", "distance"), ("pickupdist_7b_semantic", "semantic")):
+        model, env, grpo, slurm, seed, _ = TC.load(ROOT / "configs" / "grpo" / f"{name}.json")
+        assert grpo.shaping == shaping and grpo.advantage_mode == "gigpo" and env.obs_format == "full_grid"
+        assert model.id == "Qwen/Qwen2.5-7B-Instruct" and slurm.mem is None and seed == 0
+        assert 0 in grpo.checkpoints() and grpo.iterations in grpo.checkpoints()
+
+
+def test_two_runs_differ_only_in_shaping():
+    a = json.loads((ROOT / "configs" / "grpo" / "pickupdist_7b_distance.json").read_text())
+    b = json.loads((ROOT / "configs" / "grpo" / "pickupdist_7b_semantic.json").read_text())
+    for cfg in (a, b):
+        cfg.pop("description"), cfg.pop("notes")
+        cfg["grpo"].pop("shaping"), cfg["grpo"].pop("shaping_coef")
+    assert a == b
 
 
 @pytest.mark.parametrize("grpo,needle", [
@@ -73,7 +86,7 @@ def test_example_config_validates():
 ])
 def test_bad_configs_rejected(tmp_path, grpo, needle):
     p = tmp_path / "c.json"
-    p.write_text('{"seed": 0, "grpo": %s}' % __import__("json").dumps(grpo))
+    p.write_text('{"seed": 0, "grpo": %s}' % json.dumps(grpo))
     with pytest.raises(ConfigError, match=needle):
         TC.load(p)
 

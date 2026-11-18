@@ -111,7 +111,7 @@ def run_one(name: str, model: C.ModelConfig, env: C.EnvConfig, run: C.RunConfig,
     all_trajs = []
     t0 = time.perf_counter()
     for seed in seeds:
-        trajs = run_group(lambda: MiniGridEnv(env.id), policy, env_seed=seed, k=run.k, cfg=ep_cfg,
+        trajs = run_group(lambda: MiniGridEnv(env.id, full_obs=env.obs_format == "full_grid"), policy, env_seed=seed, k=run.k, cfg=ep_cfg,
                           sample_seed_base=run.seed + 1000 * seed, group_id=f"seed{seed}")
         save_episodes(episodes_path, trajs)
         all_trajs.extend(trajs)

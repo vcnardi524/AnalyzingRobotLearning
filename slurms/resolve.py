@@ -102,8 +102,8 @@ def job_shell(slurm, job):
     out = {
         "JOB_KEY": job["key"], "RUN_NAMES": " ".join(r["name"] for r in job["runs"]),
         "BACKEND": job["model"].backend, "MODEL": job["model"].id, "VENV_PATH": VENV,
-        "PARTITION": slurm.partition, "GPUS": str(slurm.gpus), "CPUS": str(slurm.cpus),
-        "MEM": slurm.mem, "TIME": slurm.time,
+        "PARTITION": slurm.partition, "GPUS": str(slurm.gpus), "GPU_TYPE": slurm.gpu_type or "",
+        "CPUS": str(slurm.cpus), "MEM": slurm.mem or "", "TIME": slurm.time,
     }
     return "\n".join(f"{k}={shlex.quote(v)}" for k, v in out.items())
 

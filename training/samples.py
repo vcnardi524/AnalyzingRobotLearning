@@ -34,10 +34,13 @@ class StepSample:
         return len(self.completion_token_ids)
 
 
-def build_samples(trajectories: list[dict], advantages: list[float],
+def build_samples(trajectories: list[dict], advantages: list,
                   invalid_attempts: str = "episode_advantage",
                   drop_zero_advantage: bool = True) -> list[StepSample]:
     """One sample per recorded model call (attempt).
+
+    advantages: one entry per trajectory, either a float (same advantage for every step: plain GRPO)
+    or a list with one float per recorded step (GiGPO). Retries of a step share that step's value.
 
     invalid_attempts:
       "episode_advantage"  train on unparseable outputs too, with the episode's advantage, so a failed
@@ -50,10 +53,13 @@ def build_samples(trajectories: list[dict], advantages: list[float],
         raise ValueError(f"unknown invalid_attempts policy {invalid_attempts!r}")
     samples = []
     for traj, adv in zip(trajectories, advantages):
-        if drop_zero_advantage and adv == 0.0:
-            continue
+        per_step = list(adv) if isinstance(adv, (list, tuple)) else [adv] * len(traj["steps"])
+        if len(per_step) != len(traj["steps"]):
+            raise ValueError("per-step advantages must have one value per recorded step")
         meta = traj["meta"]
-        for step in traj["steps"]:
+        for step, step_adv in zip(traj["steps"], per_step):
+            if drop_zero_advantage and step_adv == 0.0:
+                continue
             for j, a in enumerate(step["attempts"]):
                 if not a["parse_ok"] and invalid_attempts == "drop":
                     continue
@@ -64,7 +70,7 @@ def build_samples(trajectories: list[dict], advantages: list[float],
                 samples.append(StepSample(
                     prompt_token_ids=list(a["prompt_token_ids"]),
                     completion_token_ids=list(a["token_ids"]),
-                    advantage=float(adv),
+                    advantage=float(step_adv),
                     rollout_logprobs=a["logprobs"],
                     old_logprobs=a["logprobs"],
                     group_id=meta["group_id"],

@@ -56,7 +56,8 @@ from minigrid.core.constants import IDX_TO_COLOR, IDX_TO_OBJECT, STATE_TO_IDX
 from environments.minigrid_wrapper import AgentObs
 from runner.config import OBS_FORMATS  # noqa: F401  (re-exported)
 
-ENCODER_VERSION = "v2"  # v1: text only; v2: adds the north-up grid format (text unchanged)
+ENCODER_VERSION = "v3"  # v1: text only; v2: adds the north-up grid format (text unchanged);
+                        # v3: adds full_grid (whole room, needs full_obs); grid and text unchanged
 
 DIRECTION_NAMES = ("east", "south", "west", "north")
 IDX_TO_STATE = {v: k for k, v in STATE_TO_IDX.items()}
@@ -192,6 +193,35 @@ def encode_grid(obs: AgentObs) -> str:
     return "\n".join(rows + [f"You are facing: {DIRECTION_NAMES[d]}", f"You are carrying: {_carrying(obs)}"])
 
 
+def encode_full_grid(obs: AgentObs) -> str:
+    """``full_grid``: the WHOLE room, north up, same 2-character codes as ``grid``.
+
+    Needs an observation from ``MiniGridEnv(full_obs=True)``. Example (PickupDist seed 0, "pick up the
+    green key")::
+
+        WGWGWGWGWGWGWG
+        WG    AY    WG
+        WG          WG
+        WG          WG
+        WGKYAR    <<WG
+        WGKG      BPWG
+        WGWGWGWGWGWGWG
+        You are facing: west
+        You are carrying: nothing
+
+    Every cell is visible, so there is no ``..``. Row r is world y = r, column c is world x = c.
+    """
+    image = obs.image
+    width, height = image.shape[0], image.shape[1]
+    agent_idx = next(i for i, n in IDX_TO_OBJECT.items() if n == "agent")
+    rows = []
+    for y in range(height):
+        rows.append("".join(_ARROWS[obs.direction] if int(image[x, y, 0]) == agent_idx else grid_cell(image[x, y])
+                            for x in range(width)))
+    return "\n".join(rows + [f"You are facing: {DIRECTION_NAMES[obs.direction]}",
+                             f"You are carrying: {obs.carrying or 'nothing'}"])
+
+
 def grid_legend() -> dict[str, str]:
     """Every 2-character code the grid format can show, mapped to its meaning.
 
@@ -224,4 +254,6 @@ def encode(obs: AgentObs, fmt: str = "grid") -> str:
         return encode_grid(obs)
     if fmt == "text":
         return encode_text(obs)
+    if fmt == "full_grid":
+        return encode_full_grid(obs)
     raise ValueError(f"unknown obs format {fmt!r}; expected one of {OBS_FORMATS}")

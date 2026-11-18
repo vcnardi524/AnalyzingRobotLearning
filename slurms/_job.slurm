@@ -23,15 +23,21 @@ mkdir -p "$JOB_TMP"
 trap 'rm -rf "$JOB_TMP"' EXIT
 export TRITON_CACHE_DIR="$JOB_TMP/triton" TORCHINDUCTOR_CACHE_DIR="$JOB_TMP/inductor" VLLM_CACHE_ROOT="$JOB_TMP/vllm"
 export PYTHONWARNINGS="ignore::UserWarning:gymnasium.envs.registration"
+# styx does not constrain cores (ConstrainCores=no): keep thread pools to what we asked Slurm for,
+# so we never take CPU time from other users' jobs on the shared node.
+NTHREADS="${SLURM_CPUS_PER_TASK:-8}"
+export OMP_NUM_THREADS="$NTHREADS" MKL_NUM_THREADS="$NTHREADS" OPENBLAS_NUM_THREADS="$NTHREADS" \
+       TOKENIZERS_PARALLELISM=false
 source "$VENV_PATH/bin/activate"
 
 {
   echo "job: ${SLURM_JOB_ID:-local} on $(hostname) at $(date -Is), CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset}"
   if command -v nvidia-smi > /dev/null; then
     # nvidia-smi sees every GPU on the node; only the assigned one matters
-    nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-gpu=name,pci.bus_id,memory.total,memory.used,driver_version --format=csv
-    echo "processes already on our GPU (should be none):"
-    nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-compute-apps=pid,process_name,used_memory --format=csv,noheader
+    # Informational only (|| true): on a MIG slice CUDA_VISIBLE_DEVICES is a MIG UUID that nvidia-smi -i
+    # may not accept, and that must not abort the job under set -e.
+    nvidia-smi -L || true
+    nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-gpu=name,pci.bus_id,memory.total,memory.used,driver_version --format=csv || true
   else
     echo "no nvidia-smi (CPU node)"
   fi

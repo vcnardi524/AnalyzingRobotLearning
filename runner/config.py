@@ -19,8 +19,8 @@ from dataclasses import MISSING, asdict, dataclass, field, fields
 
 ALL_ACTIONS = ("TURN_LEFT", "TURN_RIGHT", "MOVE_FORWARD", "PICKUP", "DROP", "TOGGLE", "DONE")
 BACKENDS = ("vllm", "hf", "random")
-OBS_FORMATS = ("grid", "text")
-HISTORY_FORMATS = ("pairs", "actions")
+OBS_FORMATS = ("grid", "text", "full_grid")
+HISTORY_FORMATS = ("pairs", "actions", "none")
 
 
 class ConfigError(ValueError):
@@ -56,9 +56,10 @@ class ModelConfig:
 @dataclass
 class EnvConfig:
     id: str = _opt("BabyAI-GoToRedBallNoDists-v0", "MiniGrid/BabyAI env id", kind=str)
-    obs_format: str = _opt("grid", "grid: north-up map of the agent's view; text: prose", kind=str,
-                           choices=OBS_FORMATS)
-    history_format: str = _opt("pairs", "pairs: previous views + actions; actions: action names only",
+    obs_format: str = _opt("grid", "grid: north-up map of the agent's view; text: prose; full_grid: the "
+                           "whole room (full observability)", kind=str, choices=OBS_FORMATS)
+    history_format: str = _opt("pairs", "pairs: previous views + actions; actions: action names only; "
+                               "none: no history (for full_grid, where the state is fully visible)",
                                kind=str, choices=HISTORY_FORMATS)
     history_len: int | None = _opt(None, "previous steps shown: null/'all' = every step, N = last N",
                                    kind="opt_int_all")
@@ -107,13 +108,18 @@ class RunConfig:
 class SlurmConfig:
     partition: str = _opt("gpu", kind=str)
     gpus: int = _opt(1, kind=int)
+    gpu_type: str | None = _opt(None, "typed GRES, e.g. h200-3g.71gb on styx (null = any GPU: --gres=gpu:N)",
+                                kind="opt_str")
     cpus: int = _opt(8, kind=int)
-    mem: str = _opt("48G", kind=str)
+    mem: str | None = _opt("48G", "null = do not pass --mem (styx advertises 1 MB, so --mem is rejected)",
+                           kind="opt_str")
     time: str = _opt("2:00:00", "must cover every run grouped into the job", kind=str)
 
     def validate(self, where: str) -> None:
         if self.gpus < 0 or self.cpus < 1:
             raise ConfigError(f"{where}: gpus must be >= 0 and cpus >= 1")
+        if self.gpu_type is not None and not self.gpu_type.replace("-", "").replace(".", "").isalnum():
+            raise ConfigError(f"{where}: gpu_type {self.gpu_type!r} looks wrong")
 
 
 SECTIONS = {"model": ModelConfig, "env": EnvConfig, "run": RunConfig, "slurm": SlurmConfig}

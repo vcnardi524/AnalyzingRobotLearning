@@ -113,7 +113,8 @@ def test_text_encoder_matches_true_grid_seed0():
 
 def test_agent_obs_has_only_agent_visible_fields():
     obs = factory().reset(0)
-    assert set(vars(obs)) == {"image", "direction", "mission"}
+    assert set(vars(obs)) == {"image", "direction", "mission", "carrying"}
+    assert obs.carrying is None  # partial view: carried object is drawn in the agent's cell instead
     assert obs.image.shape == (7, 7, 3) and obs.image.dtype == np.uint8
 
 

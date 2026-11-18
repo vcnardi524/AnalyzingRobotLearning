@@ -191,17 +191,20 @@ class VLLMPolicy:
     def __init__(self, model_id: str, gen: GenConfig, dtype: str = ModelConfig.dtype,
                  revision: str | None = None,
                  gpu_memory_utilization: float = ModelConfig.gpu_memory_utilization,
-                 max_model_len: int = ModelConfig.max_model_len, seed: int = RunConfig.seed):
+                 max_model_len: int = ModelConfig.max_model_len, seed: int = RunConfig.seed,
+                 extra_engine_kwargs: dict | None = None):
         from vllm import LLM
 
         self.model_id, self.gen, self.dtype = model_id, gen, dtype
         self.path, self.revision = resolve_model_revision(model_id, revision)
+        extra = dict(extra_engine_kwargs or {})  # e.g. enable_lora / max_lora_rank for GRPO training
         self.llm = LLM(model=self.path, dtype=dtype, seed=seed,
                        gpu_memory_utilization=gpu_memory_utilization,
-                       max_model_len=max_model_len, logprobs_mode="raw_logprobs")
+                       max_model_len=max_model_len, logprobs_mode="raw_logprobs", **extra)
         self.tokenizer = self.llm.get_tokenizer()
+        self.lora_request = None  # None = base weights (the baseline); training sets a LoRARequest
         self.engine_kwargs = {"gpu_memory_utilization": gpu_memory_utilization,
-                              "max_model_len": max_model_len, "seed": seed}
+                              "max_model_len": max_model_len, "seed": seed, **extra}
 
     def render(self, messages) -> tuple[str, list[int]]:
         text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
@@ -226,7 +229,7 @@ class VLLMPolicy:
         ]
         t0 = time.perf_counter()
         results = self.llm.generate([TokensPrompt(prompt_token_ids=ids) for _, ids in rendered],
-                                    params, use_tqdm=False)
+                                    params, use_tqdm=False, lora_request=self.lora_request)
         latency = time.perf_counter() - t0
         outs = []
         for (text, ids), res in zip(rendered, results):
@@ -246,4 +249,5 @@ class VLLMPolicy:
 
         return {"backend": "vllm", "vllm_version": vllm.__version__, "model_id": self.model_id,
                 "model_revision": self.revision, "dtype": self.dtype, "gen": asdict(self.gen),
-                "logprobs_mode": "raw_logprobs", **self.engine_kwargs}
+                "logprobs_mode": "raw_logprobs", **self.engine_kwargs,
+                "lora": None if self.lora_request is None else self.lora_request.lora_path}
