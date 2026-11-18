@@ -241,7 +241,7 @@ def test_real_configs_resolve():
         r = subprocess.run(["python3", "-I", str(ROOT / "slurms" / "resolve_train.py"),
                             str(ROOT / "configs" / "grpo" / f"{name}.json")], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
-        assert "GPU_TYPE=h200-3g.71gb" in r.stdout and "MIN_GPU_GB=69" in r.stdout
+        assert "GPU_TYPE=h200-3g.71gb" in r.stdout and "MIN_GPU_GB=63" in r.stdout
 
 
 @pytest.mark.parametrize("change,needle", [
@@ -266,3 +266,46 @@ def test_gigpo_requires_full_obs_no_history(tmp_path):
     cfg = _base_cfg()
     cfg["env"]["history_format"] = "pairs"
     assert "gigpo needs" in _resolve(cfg, tmp_path, ok=False)
+
+
+# ---------------------------------------------------------------- full_text observation
+def test_full_text_matches_true_state():
+    import re
+    rng = np.random.default_rng(2)
+    for seed in range(20):
+        env = MiniGridEnv(ENV, full_obs=True)
+        obs = env.reset(seed)
+        for _ in range(15):
+            u = env._env.unwrapped
+            text = encode(obs, "full_text")
+            ax, ay = (int(v) for v in u.agent_pos)
+            assert text.startswith(f"You are at column {ax}, row {ay}, facing {['east', 'south', 'west', 'north'][u.agent_dir]}.")
+            fx, fy = (int(v) for v in u.front_pos)
+            front = u.grid.get(fx, fy)
+            want = "empty floor" if front is None else ("wall" if front.type == "wall" else f"{front.color} {front.type}")
+            assert f"Directly in front of you (column {fx}, row {fy}): {want}" in text
+            listed = {(int(c), int(r)): name for name, c, r in re.findall(r"- (\w+ \w+) at column (\d+), row (\d+)", text)}
+            truth = {(x, y): f"{o.color} {o.type}" for x in range(u.width) for y in range(u.height)
+                     if (o := u.grid.get(x, y)) is not None and o.type != "wall"}
+            assert listed == truth
+            res = env.step(int(rng.choice([L, R, F, P, D])))
+            if res.terminated or res.truncated:
+                break
+            obs = res.obs
+
+
+def test_full_text_relative_offsets():
+    env = MiniGridEnv(ENV, full_obs=True)
+    obs = env.reset(0)  # agent at column 5, row 4 facing west; yellow ball at column 3, row 1
+    text = encode(obs, "full_text")
+    assert "- yellow ball at column 3, row 1 (2 steps ahead, 3 steps to your right)" in text
+
+
+def test_full_text_prompt():
+    obs = MiniGridEnv(ENV, full_obs=True).reset(0)
+    sys_msg, user = (m["content"] for m in build_messages(obs.mission, encode(obs, "full_text"), [], 0,
+                                                          ("TURN_LEFT",), False, obs_format="full_text",
+                                                          history_format="none"))
+    assert "Each turn you get a mission and a description of the whole room." in sys_msg
+    assert "You see the whole room" in sys_msg and '"AR"' not in sys_msg  # no grid legend
+    assert user == f"Mission: {obs.mission}\n\nCurrent state (north is up):\n{encode(obs, 'full_text')}"

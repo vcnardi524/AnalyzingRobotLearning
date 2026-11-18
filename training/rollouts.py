@@ -12,7 +12,7 @@ import random
 from evaluation.metrics import compute_metrics
 from evaluation.run_episode import EpisodeConfig, run_groups
 from policy.llm import GenConfig, VLLMPolicy
-from runner.config import EnvConfig, ModelConfig, parse_seeds
+from runner.config import FULL_OBS_FORMATS, EnvConfig, ModelConfig, parse_seeds
 from training.config import GRPOConfig
 from training.rewards import ShapedEnv
 
@@ -47,7 +47,7 @@ def episode_config(env: EnvConfig, reasoning: bool) -> EpisodeConfig:
 
 
 def env_factory(env: EnvConfig, grpo: GRPOConfig):
-    return lambda: ShapedEnv(env.id, grpo.shaping, grpo.shaping_coef, full_obs=env.obs_format == "full_grid")
+    return lambda: ShapedEnv(env.id, grpo.shaping, grpo.shaping_coef, full_obs=env.obs_format in FULL_OBS_FORMATS)
 
 
 def train_seeds(grpo: GRPOConfig, iteration: int, seed: int) -> list[int]:

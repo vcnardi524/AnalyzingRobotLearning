@@ -19,7 +19,8 @@ from dataclasses import MISSING, asdict, dataclass, field, fields
 
 ALL_ACTIONS = ("TURN_LEFT", "TURN_RIGHT", "MOVE_FORWARD", "PICKUP", "DROP", "TOGGLE", "DONE")
 BACKENDS = ("vllm", "hf", "random")
-OBS_FORMATS = ("grid", "text", "full_grid")
+OBS_FORMATS = ("grid", "text", "full_grid", "full_text")
+FULL_OBS_FORMATS = ("full_grid", "full_text")  # need MiniGridEnv(full_obs=True)
 HISTORY_FORMATS = ("pairs", "actions", "none")
 
 
@@ -57,7 +58,8 @@ class ModelConfig:
 class EnvConfig:
     id: str = _opt("BabyAI-GoToRedBallNoDists-v0", "MiniGrid/BabyAI env id", kind=str)
     obs_format: str = _opt("grid", "grid: north-up map of the agent's view; text: prose; full_grid: the "
-                           "whole room (full observability)", kind=str, choices=OBS_FORMATS)
+                           "whole room as a map; full_text: the whole room as a list (agent position, front cell, "
+                           "every object with absolute and relative position)", kind=str, choices=OBS_FORMATS)
     history_format: str = _opt("pairs", "pairs: previous views + actions; actions: action names only; "
                                "none: no history (for full_grid, where the state is fully visible)",
                                kind=str, choices=HISTORY_FORMATS)

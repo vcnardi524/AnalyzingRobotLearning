@@ -12,9 +12,10 @@ import json
 from environments.observation_encoder import grid_legend
 from runner.config import EnvConfig, HISTORY_FORMATS  # noqa: F401  (re-exported)
 
-PROMPT_VERSION = "v5"  # v1: text obs only; v2: grid/text obs, neutral CoT example; v3: cell-code dictionary;
+PROMPT_VERSION = "v6"  # v1: text obs only; v2: grid/text obs, neutral CoT example; v3: cell-code dictionary;
                        # v4: history_format "pairs" (previous views + actions); "actions" reproduces v3 exactly;
                        # v5: obs_format "full_grid" + history_format "none" (grid/text prompts unchanged from v4)
+                       # v6: obs_format "full_text" (all earlier prompts unchanged)
 
 
 ACTION_DESCRIPTIONS = {
@@ -34,10 +35,11 @@ Available actions:
 """
 
 _OBS_WHAT = {"grid": "a map of what you currently see", "text": "a description of what you currently see",
-             "full_grid": "a map of the whole room"}
+             "full_grid": "a map of the whole room", "full_text": "a description of the whole room"}
 _OBS_HEADER = {"grid": "Current view (north is up):", "text": "Current observation:",
-               "full_grid": "Current map (north is up):"}
-_OBS_NOUN = {"grid": "view", "text": "observation", "full_grid": "map"}
+               "full_grid": "Current map (north is up):",
+               "full_text": "Current state (north is up):"}  # exactly the wording of the tested prompt
+_OBS_NOUN = {"grid": "view", "text": "observation", "full_grid": "map", "full_text": "state"}
 _VISION = {
     "partial": "You only see a 7x7 area: up to 6 cells ahead of you and up to 3 cells to each side. "
                "You cannot see behind you or through walls.",
@@ -68,7 +70,7 @@ def system_prompt(allowed_actions: tuple[str, ...] | list[str], reasoning: bool,
         inputs = f"a mission and {_OBS_WHAT[obs_format]}"
     else:
         inputs = f"a mission, {_OBS_WHAT[obs_format]}, and {_HISTORY_WHAT[history_format]}"
-    vision = _VISION["full" if obs_format == "full_grid" else "partial"]
+    vision = _VISION["full" if obs_format in ("full_grid", "full_text") else "partial"]
     return _SYSTEM_BASE.format(inputs=inputs, vision=vision, obs_legend=legend, actions=actions) + "\n" + fmt
 
 

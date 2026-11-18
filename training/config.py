@@ -16,8 +16,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from runner.config import (ConfigError, EnvConfig, ModelConfig, SlurmConfig, _check_choices, _opt,
-                           from_dict, parse_seeds)
+from runner.config import (FULL_OBS_FORMATS, ConfigError, EnvConfig, ModelConfig, SlurmConfig, _check_choices,
+                           _opt, from_dict, parse_seeds)
 
 REWARD_SOURCES = ("env", "success", "shaped")
 SHAPINGS = ("none", "distance", "semantic")  # implemented in training/rewards.py
@@ -96,6 +96,9 @@ class GRPOConfig:
                                     kind=str)
     vllm_gpu_memory_utilization: float = _opt(0.35, "fraction of the GPU vLLM may take; the training "
                                               "model shares the same GPU", kind=float)
+    max_no_signal_iterations: int = _opt(3, "stop the run (exit 4) after this many CONSECUTIVE iterations "
+                                         "with no trainable sample (every advantage 0, e.g. a collapsed policy) "
+                                         "instead of burning GPU time; 0 = never", kind=int)
     time_budget_h: float = _opt(0.0, "stop cleanly (resumable) once the next iteration would not fit; "
                                      "0 = no limit. train.sh sets it from slurm.time", kind=float)
 
@@ -153,9 +156,9 @@ def load(path: str | Path) -> tuple[ModelConfig, EnvConfig, GRPOConfig, SlurmCon
     env = from_dict(EnvConfig, raw.get("env"), f"{path}: env")
     grpo = from_dict(GRPOConfig, raw.get("grpo"), f"{path}: grpo")
     slurm = from_dict(SlurmConfig, raw.get("slurm"), f"{path}: slurm")
-    if grpo.advantage_mode == "gigpo" and (env.obs_format != "full_grid" or env.history_format != "none"):
-        raise ConfigError(f"{path}: advantage_mode gigpo needs env obs_format full_grid and history_format "
-                          f"none (identical states must give identical prompts)")
-    if grpo.shaping != "none" and env.obs_format != "full_grid":
-        raise ConfigError(f"{path}: reward shaping is only implemented for the full_grid setup")
+    if grpo.advantage_mode == "gigpo" and (env.obs_format not in FULL_OBS_FORMATS or env.history_format != "none"):
+        raise ConfigError(f"{path}: advantage_mode gigpo needs a full observation format {FULL_OBS_FORMATS} and "
+                          f"history_format none (identical states must give identical prompts)")
+    if grpo.shaping != "none" and env.obs_format not in FULL_OBS_FORMATS:
+        raise ConfigError(f"{path}: reward shaping is only implemented for full observation {FULL_OBS_FORMATS}")
     return model, env, grpo, slurm, raw["seed"], raw

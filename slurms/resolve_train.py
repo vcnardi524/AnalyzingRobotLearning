@@ -34,10 +34,12 @@ def time_to_hours(t: str) -> float:
 
 def gpu_min_gb(gpu_type: str) -> int:
     """Expected memory of the requested GPU type, so the job can check it got what it asked for."""
+    # GRES names are in GB, torch reports GiB: a "35gb" MIG slice shows 32.5 GiB, "71gb" 69.8 GiB, a full
+    # H200 140 GiB. Require 90% of the nominal size: catches a wrong/smaller slice, tolerates the units.
     m = re.search(r"(\d+)gb", gpu_type)
     if m:
-        return int(m.group(1)) - 2
-    return {"h200": 135}.get(gpu_type, 0)
+        return int(int(m.group(1)) * 0.9)
+    return {"h200": 125}.get(gpu_type, 0)
 
 
 def main(argv):

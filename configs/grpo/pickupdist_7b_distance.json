@@ -1,6 +1,6 @@
 {
-  "description": "GRPO (GiGPO) LoRA r64 on Qwen2.5-7B, fully observed PickupDist, DISTANCE shaping (spatial potential)",
-  "notes": "Pair with pickupdist_7b_semantic: identical except the dense reward, so representation differences are attributable to the reward. Potential-based shaping on BFS action-distance to facing the target; coef 0.5 puts its total (+0.5 on success) on the same scale as the semantic shaping. kl_coef 0 so nothing anchors the representations to the pretrained model. Iteration count / time limit to be confirmed by the pilot.",
+  "description": "GRPO (GiGPO) LoRA r64 on Qwen2.5-7B, fully observed PickupDist (text obs), DISTANCE shaping (spatial potential)",
+  "notes": "Pair with pickupdist_7b_semantic: identical except the dense reward, so representation differences are attributable to the reward. Potential-based shaping on BFS action-distance to facing the target; coef 0.5 puts its total (+0.5 on success) on the same scale as the semantic shaping. kl_coef 0 so nothing anchors the representations to the pretrained model. Iteration count / time limit to be confirmed by the pilot. Uses obs_format full_text: zero-shot 7B gets 0% with the full_grid map (stuck walking into walls) but 75% sampled / 20% greedy with the text list (2026-11-18 check).",
   "seed": 0,
   "model": {
     "id": "Qwen/Qwen2.5-7B-Instruct",
@@ -10,7 +10,7 @@
   },
   "env": {
     "id": "BabyAI-PickupDist-v0",
-    "obs_format": "full_grid",
+    "obs_format": "full_text",
     "history_format": "none",
     "max_steps": 49,
     "allowed_actions": [

@@ -1,6 +1,6 @@
 {
-  "description": "GRPO (GiGPO) LoRA r64 on Qwen2.5-7B, fully observed PickupDist, SEMANTIC shaping (object attributes)",
-  "notes": "Pair with pickupdist_7b_distance (identical except the dense reward). Event rewards for facing objects that match the mission's colour/type, penalties for picking up wrong ones (training/rewards.py).",
+  "description": "GRPO (GiGPO) LoRA r64 on Qwen2.5-7B, fully observed PickupDist (text obs), SEMANTIC shaping (object attributes)",
+  "notes": "Pair with pickupdist_7b_distance (identical except the dense reward). Event rewards for facing objects that match the mission's colour/type, penalties for picking up wrong ones (training/rewards.py). Uses obs_format full_text: zero-shot 7B gets 0% with the full_grid map (stuck walking into walls) but 75% sampled / 20% greedy with the text list (2026-11-18 check).",
   "seed": 0,
   "model": {
     "id": "Qwen/Qwen2.5-7B-Instruct",
@@ -10,7 +10,7 @@
   },
   "env": {
     "id": "BabyAI-PickupDist-v0",
-    "obs_format": "full_grid",
+    "obs_format": "full_text",
     "history_format": "none",
     "max_steps": 49,
     "allowed_actions": [

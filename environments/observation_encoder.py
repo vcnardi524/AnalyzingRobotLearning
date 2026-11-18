@@ -56,8 +56,8 @@ from minigrid.core.constants import IDX_TO_COLOR, IDX_TO_OBJECT, STATE_TO_IDX
 from environments.minigrid_wrapper import AgentObs
 from runner.config import OBS_FORMATS  # noqa: F401  (re-exported)
 
-ENCODER_VERSION = "v3"  # v1: text only; v2: adds the north-up grid format (text unchanged);
-                        # v3: adds full_grid (whole room, needs full_obs); grid and text unchanged
+ENCODER_VERSION = "v4"  # v1: text only; v2: adds the north-up grid format (text unchanged);
+                        # v3: adds full_grid (whole room, needs full_obs); v4: adds full_text. Older formats unchanged.
 
 DIRECTION_NAMES = ("east", "south", "west", "north")
 IDX_TO_STATE = {v: k for k, v in STATE_TO_IDX.items()}
@@ -222,6 +222,51 @@ def encode_full_grid(obs: AgentObs) -> str:
                              f"You are carrying: {obs.carrying or 'nothing'}"])
 
 
+_AGENT_IDX = next(i for i, n in IDX_TO_OBJECT.items() if n == "agent")
+
+
+def encode_full_text(obs: AgentObs) -> str:
+    """``full_text``: the WHOLE room as a list. Needs ``MiniGridEnv(full_obs=True)``. Example (PickupDist seed 0)::
+
+        You are at column 5, row 4, facing west. (Columns grow to the east, rows grow to the south. Walls are columns 0 and 6 and rows 0 and 6.)
+        Directly in front of you (column 4, row 4): empty floor
+        You are carrying: nothing
+        Objects in the room:
+        - yellow ball at column 3, row 1 (3 steps to your right, 2 steps ahead)
+        ...
+
+    * Objects are every cell that is not empty / wall / the agent, listed by column then row, each with its
+      absolute position and its offset relative to the agent's facing direction ("N steps ahead/behind you",
+      "N steps to your left/right"). Offsets are exact, not path lengths: objects can block the way.
+    * Zero-shot Qwen2.5-7B reads this far better than the full_grid map (PickupDist, T=1: 75% vs 0% success
+      in a 4-seed x K=8 check), at the cost of doing part of the spatial reasoning for the model.
+    """
+    img, d = obs.image, obs.direction
+    width, height = img.shape[0], img.shape[1]
+    ax, ay = next((x, y) for x in range(width) for y in range(height) if int(img[x, y, 0]) == _AGENT_IDX)
+    fx, fy = ax + _FORWARD[d][0], ay + _FORWARD[d][1]
+    front = describe_cell(img[fx, fy])
+    lines = [f"You are at column {ax}, row {ay}, facing {DIRECTION_NAMES[d]}. (Columns grow to the east, rows grow "
+             f"to the south. Walls are columns 0 and {width - 1} and rows 0 and {height - 1}.)",
+             f"Directly in front of you (column {fx}, row {fy}): {'empty floor' if front == 'empty' else front}",
+             f"You are carrying: {obs.carrying or 'nothing'}",
+             "Objects in the room:"]
+    for x in range(width):
+        for y in range(height):
+            if int(img[x, y, 0]) in (_UNSEEN, _EMPTY, _WALL, _FLOOR, _AGENT_IDX):
+                continue
+            dx, dy = x - ax, y - ay
+            ahead = dx * _FORWARD[d][0] + dy * _FORWARD[d][1]
+            right = dx * _RIGHT[d][0] + dy * _RIGHT[d][1]
+            rel = []
+            if ahead:
+                rel.append(f"{_steps(abs(ahead))} {'ahead' if ahead > 0 else 'behind you'}")
+            if right:
+                rel.append(f"{_steps(abs(right))} {'to your right' if right > 0 else 'to your left'}")
+            lines.append(f"- {describe_cell(img[x, y])} at column {x}, row {y} ({', '.join(rel)})")
+    return "\n".join(lines)
+
+
 def grid_legend() -> dict[str, str]:
     """Every 2-character code the grid format can show, mapped to its meaning.
 
@@ -256,4 +301,6 @@ def encode(obs: AgentObs, fmt: str = "grid") -> str:
         return encode_text(obs)
     if fmt == "full_grid":
         return encode_full_grid(obs)
+    if fmt == "full_text":
+        return encode_full_text(obs)
     raise ValueError(f"unknown obs format {fmt!r}; expected one of {OBS_FORMATS}")

@@ -64,7 +64,7 @@ def test_build_samples_rejects_trajectories_without_tokens():
 def test_example_config_validates():
     for name, shaping in (("pickupdist_7b_distance", "distance"), ("pickupdist_7b_semantic", "semantic")):
         model, env, grpo, slurm, seed, _ = TC.load(ROOT / "configs" / "grpo" / f"{name}.json")
-        assert grpo.shaping == shaping and grpo.advantage_mode == "gigpo" and env.obs_format == "full_grid"
+        assert grpo.shaping == shaping and grpo.advantage_mode == "gigpo" and env.obs_format == "full_text"
         assert model.id == "Qwen/Qwen2.5-7B-Instruct" and slurm.mem is None and seed == 0
         assert 0 in grpo.checkpoints() and grpo.iterations in grpo.checkpoints()
 

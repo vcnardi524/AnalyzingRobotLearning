@@ -1,6 +1,6 @@
 {
-  "description": "PILOT: 2 full-size iterations of the distance run, to measure memory, time per iteration and catch bugs",
-  "notes": "Same per-iteration size as the real runs (8 seeds x K=8), only 2 iterations and a 10-seed eval. Its per-iteration time sets slurm.time / iterations for the real runs.",
+  "description": "PILOT v2 (text obs): 6 full-size iterations of the distance run: does training improve instead of collapsing?",
+  "notes": "Same per-iteration size as the real runs (8 seeds x K=8), only 2 iterations and a 10-seed eval. Its per-iteration time sets slurm.time / iterations for the real runs. Uses obs_format full_text: zero-shot 7B gets 0% with the full_grid map (stuck walking into walls) but 75% sampled / 20% greedy with the text list (2026-11-18 check).",
   "seed": 0,
   "model": {
     "id": "Qwen/Qwen2.5-7B-Instruct",
@@ -10,7 +10,7 @@
   },
   "env": {
     "id": "BabyAI-PickupDist-v0",
-    "obs_format": "full_grid",
+    "obs_format": "full_text",
     "history_format": "none",
     "max_steps": 49,
     "allowed_actions": [
@@ -22,7 +22,7 @@
     ]
   },
   "grpo": {
-    "iterations": 2,
+    "iterations": 6,
     "seeds_per_iteration": 8,
     "k": 8,
     "reasoning": false,
@@ -36,8 +36,8 @@
     "kl_coef": 0.0,
     "minibatch_size": 128,
     "micro_batch_size": 8,
-    "eval_seeds": "0-9",
-    "checkpoint_schedule": "0,1,2",
+    "eval_seeds": "0-19",
+    "checkpoint_schedule": "0,3,6",
     "shaping": "distance",
     "shaping_coef": 0.5
   },

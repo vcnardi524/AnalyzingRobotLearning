@@ -14,7 +14,8 @@ Run directory (never overwritten; --resume only appends):
     checkpoints/latest/          adapter + optimizer state after the last finished iteration (resume)
     DONE                         written when all iterations finished
 
-Exit codes: 0 finished, 3 stopped early on the time budget (resume with --resume), 1 error.
+Exit codes: 0 finished, 3 stopped early on the time budget (resume with --resume), 4 stopped because
+max_no_signal_iterations consecutive iterations had nothing to train on (collapsed policy), 1 error.
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from training.advantages import assign_advantages, gigpo_advantages
 from training.samples import build_samples
 
 EXIT_TIME_BUDGET = 3
+EXIT_NO_SIGNAL = 4
 
 
 def _append_jsonl(path: str, record: dict) -> None:
@@ -108,6 +110,7 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
 
     checkpoints = grpo.checkpoints()
     last_iter_s = None
+    no_signal_streak = 0
     for it in range(start_it, grpo.iterations + 1):
         if budget_s and last_iter_s and time.perf_counter() - t_start + 1.3 * last_iter_s > budget_s:
             print(f"time budget: stopping before iteration {it}; resume with --resume {run_dir}", flush=True)
@@ -141,6 +144,8 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
             eval_trajs, record["eval"] = evaluate(policy, env_cfg, grpo, it)
             save_episodes(os.path.join(run_dir, "eval", f"iter_{it:04d}.jsonl"), eval_trajs)
 
+        no_signal_streak = 0 if samples else no_signal_streak + 1
+        record["no_signal_streak"] = no_signal_streak
         last_iter_s = record["wall_time_s"] = time.perf_counter() - t0
         _append_jsonl(metrics_path, record)  # written last: marks the iteration as finished
         a, u = record["advantages"], record.get("update", {})
@@ -149,6 +154,10 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
               f"loss {u.get('loss', float('nan')):.4f}  clip {u.get('clip_frac', float('nan')):.3f}  "
               f"collect {record['collect_s']:.0f}s update {record['update_s']:.0f}s"
               + (f"  EVAL {record['eval']['success_rate']:.3f}" if "eval" in record else ""), flush=True)
+        if grpo.max_no_signal_iterations and no_signal_streak >= grpo.max_no_signal_iterations:
+            print(f"no trainable samples for {no_signal_streak} iterations in a row (collapsed policy?); stopping "
+                  f"instead of using the GPU for nothing. State is in {ckpt('latest')}.", flush=True)
+            return EXIT_NO_SIGNAL
 
     open(os.path.join(run_dir, "DONE"), "w").close()
     return 0
