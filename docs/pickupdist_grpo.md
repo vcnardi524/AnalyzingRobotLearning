@@ -1,68 +1,268 @@
-# Experiment: GRPO on PickupDist with two dense rewards (Qwen2.5-7B, styx)
+# GRPO on BabyAI PickupDist: two dense rewards, Qwen2.5-7B
 
-**Goal:** fine-tune the same model twice with GRPO. The two runs are identical except for the dense reward. Each reward is designed to make the model encode something different, so we can test whether the two models' latent spaces separate.
+This document covers the GRPO work on the `salaar` branch: what was built, every change to the existing baseline code, how to run it on the styx cluster, and the results of the first experiment.
 
-## Setup (shared by both runs)
+**Summary.** We fine-tuned Qwen2.5-7B-Instruct with GRPO (plus GiGPO step-level advantages) on fully observed BabyAI PickupDist, twice. The two runs are identical except for the dense reward: one rewards **spatial progress** toward the target, the other rewards **engaging the right object** by color/type. Both runs raised greedy success on 50 held-out seeds from **22% to about 85%**, and the two models ended up with visibly different behavior. Each run saved 12 LoRA checkpoints for the representation analysis, which is the next step and has not been built yet.
+
+---
+
+## 1. Results
+
+### 1.1 Zero-shot baselines: which observation format?
+
+Before training we measured the untrained 7B model. The first format, an ASCII map of the room, failed completely, so we switched to a text description.
+
+| Observation | Greedy success (50 eval seeds) | Sampled success, T=1 (8 seeds × 8) | Groups with mixed success | Avg. episode length (greedy) |
+|---|---|---|---|---|
+| `full_grid` (ASCII map) | **0%** | 0% | 0/8 | 49 (always times out) |
+| `full_text` (text description) | **20%** | **67%** | 3/8 | 40 |
+
+- **With the map, 94% of steps were `MOVE_FORWARD` into a wall or object.** The agent didn't move, so without history the prompt stayed identical and the model repeated the same move until the episode timed out. The model could not read its own position or what was in front of it from the 2-character grid.
+- **We tested four formats on a small sample** (30 greedy seeds plus 4 sampled groups of 8):
+
+  | Format | Sampled success |
+  |---|---|
+  | grid only | 0% |
+  | text only | **75%** |
+  | grid + text | 38% |
+  | grid + text + a rule about bumping | 63% |
+
+  Text alone was best; adding the grid made things worse. All training runs use `full_text`.
+- **Trade-off:** the text format gives each object's offset relative to the agent, so it does part of the spatial reasoning for the model.
+
+### 1.2 Pilots
+
+| Pilot | Observation | Outcome |
+|---|---|---|
+| v1, 2 iterations | `full_grid` | **Collapse.** After one update the policy chose `MOVE_FORWARD` 100% of the time. All 8 groups had zero signal and success stayed at 0%. The few random turns tended to increase distance to the target, so the distance reward penalized turning. |
+| v2, 6 iterations | `full_text` | **Learned.** Greedy eval went 10% → 30% → 45% (20 seeds) and sampled success 30% → 78%, in 20 minutes. No collapse. |
+
+The pilots also confirmed that the machinery works on the GPU:
+- vLLM with LoRA runs on a MIG slice.
+- vLLM and the learner fit together in a 71 GB slice (about 48 GB used).
+- Weight sync is accurate: the vLLM-vs-learner logprob gap averaged about 0.003.
+
+### 1.3 Main runs
+
+Greedy success on eval seeds 0–49 (training never uses these seeds):
+
+| Iteration | 0 | 1 | 2 | 4 | 8 | 12 | 16 | 24 | 32 | 48 | 64 | 80 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **distance** | 22% | 26 | 24 | 16 | 52 | 76 | 76 | 84 | 82 | 86 | **88** | 86 |
+| **semantic** | 22% | 26 | 24 | 40 | 48 | 60 | 72 | 76 | **86** | 84 | 86 | 82 |
+
+| | distance | semantic |
+|---|---|---|
+| Wall time (80 iterations) | 1.96 h (88 s/iteration) | 1.08 h (49 s/iteration) |
+| First iteration with ≥ 90% *training* success | 12 | 12 |
+| Iterations with nothing to train on | 6 | 15 |
+| Final greedy episode length | 11.5 steps | **8.3 steps** |
+| Final greedy actions (50 episodes) | 408 turns, 123 forward, 43 pickups | 211 turns, 165 forward, 41 pickups |
+| Max rollout-vs-learner logprob gap (per-iteration mean) | 0.010 | 0.007 |
+
+**What the main runs show:**
+- **Both models learned the task:** 22% → about 85% greedy success. They plateaued around iteration 24–32.
+- **The two rewards produced different behavior.** The distance model turns about twice as much, and its episodes are 40% longer. That's a first sign the two models differ in more than their reward totals.
+- **Learning signal ran out after the plateau.** Most groups became all-success, and many iterations had little or nothing to train on (but never 3 in a row, so the automatic stop never triggered). The late checkpoints (48, 64, 80) mostly show **drift after convergence**, not learning. Keep that in mind when interpreting them.
+- **Caveat:** each number comes from one run with one seed. The eval uses 50 seeds, so success rates carry roughly ±6 points of noise.
+
+### 1.4 Where the results are
+Results are **not in git**: `results/` is gitignored and each run is about 9.6 GB. On styx:
+
+| Path | Contents |
+|---|---|
+| `results/pickupdist_7b_baseline/`, `results/pickupdist_7b_text_baseline/` | the zero-shot baselines |
+| `results/grpo/pickupdist_7b_pilot/`, `results/grpo/pickupdist_7b_pilot_text/` | the two pilots |
+| `results/grpo/pickupdist_7b_distance/`, `results/grpo/pickupdist_7b_semantic/` | the main runs |
+
+Each GRPO run folder contains:
+- `config.json`, `config_file.json`, `git.txt` and `env_<job>.txt`;
+- `metrics.jsonl`: one line per iteration;
+- `rollouts/iter_NNNN.jsonl`: every training trajectory, with prompts, outputs, token IDs, logprobs and per-step reward terms;
+- `eval/iter_NNNN.jsonl`: the greedy eval trajectories;
+- `checkpoints/iter_NNNN/`: LoRA adapters for the analysis;
+- `checkpoints/latest/`: the adapter plus optimizer state, for resuming;
+- `DONE`, written when the run finished.
+
+---
+
+## 2. The experiment setup
+
 | | |
 |---|---|
-| Task | `BabyAI-PickupDist-v0`: a 7×7 room (walls included) with 5 objects (balls, boxes, keys). The mission names one by type, color, or both, e.g. "pick up a key" or "pick up the green object". A wrong pickup doesn't end the episode; the agent can `DROP` it. Env limit: 49 steps. |
-| Observation | **Full grid**: the whole room, north up, in the same 2-character codes as the baseline, plus facing direction and what the agent carries (`obs_format: full_grid`). **No history** (`history_format: none`): the state is fully visible, so every prompt is ~560 tokens. |
-| Actions | `TURN_LEFT, TURN_RIGHT, MOVE_FORWARD, PICKUP, DROP`, action-only JSON (no CoT, for speed) |
-| Model | Qwen2.5-7B-Instruct, bf16, LoRA rank 64 / alpha 128 on all attention + MLP projections |
-| Algorithm | GRPO with **GiGPO** step-level advantages, 8 seeds × K=8 rollouts per iteration, lr 2e-5, no KL penalty, 1 epoch per iteration (on-policy) |
-| Eval | greedy, seeds 0–49 (training seeds are 100000+), at every checkpoint |
-| Checkpoints | iterations 0, 1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 80: 12 adapters, denser early, where representations move most. Iteration 0 = the pretrained model. |
-| Hardware | one `h200-3g.71gb` MIG slice per run. vLLM (rollouts) and the HF learner share the slice. The runs execute one after the other. |
+| Task | `BabyAI-PickupDist-v0`: a 7×7 room (walls included) with 5 objects (balls, boxes, keys). The mission names one by type, color or both, e.g. "pick up a key" or "pick up the green object". A wrong pickup does not end the episode. The env limit is 49 steps. Success reward: `1 − 0.9 · steps/49`. |
+| Observation | `full_text`: the agent's column, row and facing direction; the cell directly in front; what the agent carries; every object with its absolute position and its offset relative to the agent. **No history** (`history_format: none`); the state is fully visible. Prompts are about 560 tokens. |
+| Actions | `TURN_LEFT, TURN_RIGHT, MOVE_FORWARD, PICKUP, DROP`, as action-only JSON (no chain of thought) |
+| Model | Qwen2.5-7B-Instruct, bf16. LoRA rank 64, alpha 128, on `q,k,v,o,gate,up,down` projections. |
+| Algorithm | GRPO + GiGPO. 8 env seeds × K=8 rollouts per iteration, T=1, lr 2e-5, 1 epoch per iteration, ratio clip 0.2, **no KL penalty**, token-mean loss |
+| Eval | greedy, seeds 0–49, at every checkpoint iteration (training seeds are 100000+) |
+| Checkpoints | iterations 0, 1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 80. Iteration 0 is the untrained adapter, i.e. the pretrained model. |
+| Hardware | one `h200-3g.71gb` MIG slice per run, shared by vLLM (35%) and the HF learner. The runs ran one after the other. |
 
-## The two rewards (`training/rewards.py`)
-Both keep BabyAI's sparse success reward (`1 − 0.9·steps/49`) so both models learn the same task.
+### 2.1 The two dense rewards (`training/rewards.py`)
+Both keep the env's sparse success reward, so both models learn the same task. Only the dense part differs.
 
-- **`distance` (spatial):** potential-based shaping. Φ(s) = −(fewest actions to face a matching object)/(that number at the start), and each step earns 0.5·(Φ(s′) − Φ(s)). Every step closer is rewarded and every step away is penalized, regardless of which object it is. Because it is potential-based, the optimal policy is unchanged.
-- **`semantic` (object identity):** event rewards for engaging the *right* object:
+**`distance`: spatial, potential-based shaping.**
+- Let d(s) be the exact number of actions (turns and moves, found by BFS over position and direction) until the agent faces the nearest object that matches the mission.
+- Φ(s) = −d(s)/d(s₀), and Φ = 0 at success.
+- Each step earns `0.5 · (Φ(s′) − Φ(s))`.
 
-  | Event | Reward |
-  |---|---|
-  | First time facing an object that matches the mission | +0.3 |
-  | First time facing an object with one matching attribute | +0.1 |
-  | Picking up a wrong object | −0.3, or −0.15 if one attribute matches |
-  | Dropping a wrong object | +0.15 |
+Every step closer is rewarded and every step away is penalized, whatever the object is. Potential-based shaping leaves the optimal policy unchanged (Ng et al., 1999). A successful episode earns +0.5 in total from shaping.
 
-  Distance never enters it.
+**`semantic`: object identity.** Event rewards; distance plays no part.
 
-**The hypothesis:** the distance model should encode geometry, i.e. distance and direction to the target, more strongly. The semantic model should encode attribute matching, i.e. which object fits the mission, more strongly. Linear probes for "distance to target" and "front object matches mission" across checkpoints and layers should show the difference.
+| Event | Reward |
+|---|---|
+| First time facing an object that matches the mission | +0.3 |
+| First time facing an object that matches one of two named attributes | +0.1 |
+| First time facing any other object | 0 |
+| Picking up a wrong object | −0.15 if it matches one attribute, −0.3 otherwise |
+| Dropping a wrong object | +0.15 |
 
-## Why GiGPO
-Plain GRPO gives every step of an episode the same advantage, so a dense reward only changes the episode total. GiGPO (Feng et al. 2025) adds a step-level advantage. It compares the return-to-go of steps taken from the **same state** across the K rollouts of a group. With full observation, no history and a shared seed, identical states recur exactly (every rollout starts in the same state), so per-step credit comes from the dense reward. That makes the two rewards shape *individual decisions* differently, not just episode totals. `frac_steps_with_anchor_group` in `metrics.jsonl` shows how often this applies.
+"Facing" bonuses are paid once per object per episode, and the drop reward is smaller than the pickup penalty, so no reward loop can be exploited.
 
-## How to run (order)
-```bash
-./run.sh pickupdist_7b_baseline                 # ~15-30 min on a 1g.35gb slice: zero-shot 7B + K=8 group variance
-./train.sh pickupdist_7b_pilot                  # 2 full-size iterations: memory + time per iteration
-#   -> set iterations / slurm.time of the real runs from the pilot's numbers, commit
-./train.sh pickupdist_7b_distance
-./train.sh pickupdist_7b_semantic --after <distance job id>   # starts when the first one ends
-./train.sh --resume results/grpo/<name>         # if a run stopped on its time budget
+**Hypothesis for the analysis:** the distance model should encode geometry more strongly (distance and direction to the target). The semantic model should encode attribute matching more strongly (whether an object fits the mission).
+
+### 2.2 Why GiGPO
+Plain GRPO gives every step of an episode the same advantage, so a dense reward only changes the episode total. GiGPO (Feng et al., 2025) adds a step-level term:
+
 ```
-Watch a run with `tail -f results/grpo/<name>/slurm-*.out`. Each iteration prints success, return, zero-signal groups, loss and clip fraction.
+A(i,t) = A_episode(i) + 1.0 · A_step(i,t)
+A_episode : (R_i − mean R) / std R over the K rollouts of the group   (R = env + shaping reward, undiscounted)
+A_step    : same normalisation of the discounted return-to-go (γ = 0.95), but only among steps taken
+            from the IDENTICAL state within the group ("anchor state", keyed by the observation text)
+```
 
-## Safety checks for the shared node
-`train.sh` refuses to submit unless:
-- the config validates;
-- it requests exactly one *typed* GPU, no `--mem`, and a finite `--time`;
-- `sbatch --test-only` accepts the request;
-- the model is already cached;
-- the results directory is new.
+With full observation, no history and one env seed per group, identical states recur exactly. All rollouts start in the same state, and paths cross. So the dense reward gives credit to individual decisions. A state seen only once gets `A_step = 0`.
 
-Inside the job:
-- `gpu_preflight.py` stops the job unless exactly one empty GPU of the requested size is visible.
-- Thread pools are capped to the requested CPUs, because styx doesn't constrain cores.
-- Compile caches are node-local and removed at exit.
-- Jobs run offline.
-- Training stops **cleanly** 30 min before the Slurm limit, with resumable state in `checkpoints/latest/`, instead of being killed.
-- GPUs are isolated by Slurm (`ConstrainDevices=yes`), so a job cannot touch other users' devices.
+---
 
-## Not yet verified on a GPU (the pilot checks these)
-- vLLM 0.18.1 LoRA on a MIG slice.
-- Memory: vLLM at 35 % of 71 GB plus the learner at micro-batch 8.
-- `rollout_vs_learner_logprob_gap` stays small, i.e. weight sync works.
-- Time per iteration.
+## 3. What was implemented
+
+### 3.1 One training iteration
+```
+collect      8 train seeds x K=8 rollouts, all stepped together; one batched vLLM call per step
+             (evaluation/run_episode.run_groups; env = training/rewards.ShapedEnv, logs per-step shaping)
+advantages   GiGPO (training/advantages.gigpo_advantages)
+samples      one sample per model call: (prompt token ids, completion token ids, advantage)
+             (training/samples.build_samples; zero-advantage samples dropped)
+old logprobs recomputed with the learner, because vLLM's numerics differ slightly; the gap is logged as a weight-sync check
+update       clipped GRPO loss on completion tokens only (training/loss.grpo_loss), LoRA, bf16 autocast
+sync         save adapter -> vLLM generates with it next iteration (new LoRARequest id)
+checkpoint   at schedule iterations: keep adapter + greedy eval on seeds 0-49
+```
+
+### 3.2 New package `training/`
+| File | What it does |
+|---|---|
+| `config.py` | `GRPOConfig`: every training setting with its default and help text, validated like `runner/config.py` (unknown keys and wrong types are errors). `load()` reads `configs/grpo/<name>.json` (`model`, `env`, `grpo`, `slurm` sections) and checks cross-section rules, e.g. GiGPO requires full observation with no history. |
+| `rewards.py` | `ShapedEnv`: a `MiniGridEnv` subclass that computes the `distance` or `semantic` shaping from the true env state and returns it in `StepResult.info`. Rewards are never shown to the policy. |
+| `advantages.py` | `group_advantages`; `assign_advantages` (episode-level GRPO); `gigpo_advantages` (episode + step level); `returns_to_go`; `step_rewards` (env + shaping) |
+| `samples.py` | `StepSample` and `build_samples`. Each model call is its own sequence: the prompt holds observation and history, the completion is the action. Retries of a step share that step's advantage. Invalid outputs are trained on with the step's advantage by default. |
+| `loss.py` | `collate` left-pads so completions end together; `token_logprobs` asks the model for only the last C+1 logits (`logits_to_keep`), with explicit position IDs for left padding; `grpo_loss` is the clipped objective with optional k3 KL, token- or sequence-mean, and a minibatch-wide normalizer for gradient accumulation. |
+| `learner.py` | `Learner`: HF model + peft LoRA (adapters in fp32), autocast in the model dtype (a GradScaler only for fp16), AdamW, gradient checkpointing. `fill_old_logprobs`, `update`, `save_checkpoint` (adapter + atomic optimizer state), `load_checkpoint` (resume). |
+| `rollouts.py` | `LoRAVLLMPolicy`: vLLM with `enable_lora`; `load_adapter` switches generation to a new adapter. `collect` (training rollouts) and `evaluate` (greedy eval). |
+| `train.py` | The loop, output layout, resume, a time budget that stops cleanly and resumably (exit 3), and a no-signal stop (exit 4 after 3 iterations in a row with nothing to train on). vLLM starts before the learner so it sizes its memory pool correctly. |
+
+### 3.3 Launching on styx: `train.sh` + `slurms/`
+| File | What it does |
+|---|---|
+| `train.sh` | `./train.sh <name> [--tag T] [--after JOB] [--dry-run]`, `./train.sh --resume <run_dir>`, `./train.sh --list`. One job, one typed GPU. Records `git.txt` and appends to `configs/runs.tsv`. `--after` uses `afterany`, so runs go back to back regardless of outcome. |
+| `slurms/resolve_train.py` | Validates a GRPO config on the login node (standard library only). Refuses a missing GPU type, more than one GPU, `--mem`, or too short a time limit. Computes the time budget (limit minus 30 minutes) and the minimum GPU memory to expect. |
+| `slurms/_train.slurm` | Job template: offline HF, per-job compile caches under `/tmp` removed on exit, thread pools capped to the requested CPUs, GPU preflight, explanation of each exit code. |
+| `slurms/gpu_preflight.py` | Stops the job unless exactly one CUDA device is visible, it has at least 90% of the nominal memory (GRES sizes are in GB, torch reports GiB), and at least 90% of it is free. |
+
+**Safety rules for the shared node,** all enforced in code:
+- typed GPU, never `--mem`, finite `--time`;
+- `sbatch --test-only` must accept the exact request before anything is written or queued;
+- weights must already be cached;
+- results are never overwritten;
+- thread caps, because styx doesn't constrain CPU cores;
+- clean stop before the time limit;
+- automatic stop when there's no learning signal.
+
+Slurm isolates GPUs per job (`ConstrainDevices=yes`).
+
+### 3.4 Changes to existing baseline code
+All of these are backward compatible: existing configs, prompts and results reproduce unchanged, and tests check this.
+
+| File | Change |
+|---|---|
+| `environments/minigrid_wrapper.py` | `MiniGridEnv(full_obs=True)` returns the whole grid, with the agent encoded as in MiniGrid's FullyObsWrapper, plus `AgentObs.carrying`. `StepResult.info` carries per-step extras such as shaping terms. The default (partial view) is unchanged. |
+| `environments/observation_encoder.py` | New formats `full_grid` (whole room as a map) and `full_text` (whole room as a list). `ENCODER_VERSION` v2 → v4; `grid` and `text` are unchanged. |
+| `policy/prompt.py` | Full-observation wording, `history_format: "none"`, prompts for `full_text` and `full_grid`. `PROMPT_VERSION` v4 → v6. The v4 grid/pairs prompt is byte-identical (tested). |
+| `policy/llm.py` | `VLLMPolicy(extra_engine_kwargs=...)`, e.g. `enable_lora`. `self.lora_request` is passed to `generate`; `None` means the base model, as before. |
+| `evaluation/run_episode.py` | `run_groups`: several env seeds × K rollouts in one lockstep loop, so all prompts go in one vLLM batch. `run_group` is now a wrapper around it, with the same results (tested). Steps record `info` when present. |
+| `runner/config.py` | `OBS_FORMATS` adds `full_grid` and `full_text`; `HISTORY_FORMATS` adds `none`; new `FULL_OBS_FORMATS`. `SlurmConfig` gets `gpu_type` (typed GRES), and `mem` may be `null` (omit `--mem`). |
+| `runner/run.py` | Creates full-observation envs for full formats. |
+| `run.sh`, `slurms/resolve.py` | Typed GPU requests (`--gres=gpu:<type>:N`), `--mem` only when set, `sbatch --test-only` before anything is written. |
+| `slurms/_job.slurm` | `nvidia-smi` is informational only (a MIG UUID could otherwise abort the job under `set -e`); thread caps. |
+| `requirements.txt` | adds `peft==0.21.3` |
+
+### 3.5 Configs
+| Config | Purpose |
+|---|---|
+| `configs/pickupdist_7b_baseline.json` | zero-shot 7B with `full_grid` (run with `./run.sh`) |
+| `configs/pickupdist_7b_text_baseline.json` | zero-shot 7B with `full_text` |
+| `configs/grpo/pickupdist_7b_pilot.json` | 6-iteration pilot (run v1 used `full_grid` and 2 iterations; see the git history) |
+| `configs/grpo/pickupdist_7b_distance.json` | main run, distance shaping (coef 0.5) |
+| `configs/grpo/pickupdist_7b_semantic.json` | main run, semantic shaping (coef 1.0) |
+
+The two main configs are identical except for `shaping`, `shaping_coef`, `description` and `notes`. A test enforces this.
+
+### 3.6 Tests (all CPU, `python -m pytest`, 92 tests)
+| File | Covers |
+|---|---|
+| `tests/test_grpo.py` | advantages, samples, config validation, collate alignment, loss values (clipping, KL) |
+| `tests/test_pickupdist.py` | `full_grid` equals MiniGrid's true map; `full_text` lists exactly the true objects, front cell and position; prompts (v4 unchanged); distance shaping sums to exactly +1 on a BFS-optimal path; semantic events and the paid-once rule; GiGPO credit and group separation; `run_groups` equals `run_group`; launcher safety refusals and time budget |
+| `tests/test_learner_math.py` | on a tiny random Qwen2: the left-padded `logits_to_keep` forward pass gives exactly the logprobs of an unpadded full pass, and a gradient step with positive advantage raises them |
+
+---
+
+## 4. How to run
+
+```bash
+# one-time setup (styx login node has internet; jobs run offline)
+uv venv .venv --python 3.11 && source .venv/bin/activate && uv pip install -r requirements.txt
+python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-7B-Instruct')"
+python -m pytest                                        # CPU tests
+
+./run.sh pickupdist_7b_text_baseline                    # zero-shot baseline (1g.35gb slice, minutes)
+./train.sh pickupdist_7b_pilot --dry-run                # validate + show the sbatch command, submit nothing
+./train.sh pickupdist_7b_distance                       # ~2 h
+./train.sh pickupdist_7b_semantic --after <job id>      # starts when the first job ends
+./train.sh --resume results/grpo/<name>                 # if a run stopped on its time budget
+grep '^iter' results/grpo/<name>/slurm-*.out | tail      # progress: success, return, zero-signal groups, loss, EVAL
+```
+
+**styx notes:**
+- The only partition is `styx`.
+- GPUs are typed: `h200` (full card), `h200-3g.71gb` and `h200-1g.35gb` (MIG slices).
+- Never pass `--mem`; the node advertises 1 MB, so Slurm rejects it.
+- Always set a time limit.
+
+---
+
+## 5. Lessons and decisions
+- **The observation format matters more than anything else zero-shot.** An LLM that can't parse the state never explores, and GRPO has nothing to learn from. Check zero-shot behavior *and* within-group variance before training.
+- **Dense shaping can push a near-deterministic policy toward collapse.** Pilot v1 is the example. The no-signal stop exists so a collapsed run gives back its GPU.
+- **LoRA instead of full fine-tuning,** because full fine-tuning of 7B doesn't fit the free hardware. LoRA limits the weight update to a low-rank subspace, which may constrain how much representations can move. We used rank 64 and no KL penalty to leave as much room as possible.
+- **Text observation trade-off:** it gives relative offsets, which may weaken how much the distance reward forces the model to compute geometry internally. Absolute coordinates only is an untested alternative.
+- **Unit bug found by the safety check:** a "35gb" MIG slice reports 32.5 GiB. The preflight threshold is now 90% of the nominal size.
+
+## 6. Next steps
+1. **Representation analysis (not built yet):**
+   - Load each checkpoint on top of base Qwen-7B.
+   - Run a fixed set of prompts (e.g. states from the eval-seed episodes) through it and save hidden states per layer.
+   - Fit linear probes for "distance to target" and "front object matches mission" across checkpoints and layers.
+   - Compare the two models directly, e.g. with CKA per layer.
+2. **Robustness:** repeat each run with a second seed, and consider a harder task where performance doesn't saturate by iteration 30, so later checkpoints still reflect learning.
+3. **Optional:** a chain-of-thought variant, and absolute-coordinates-only observations.
+
+## Commit history (branch `salaar`)
+| Commit | What |
+|---|---|
+| `fee6ef5` | untested GRPO skeleton (`training/`, plan doc) |
+| `9b14d58` | PickupDist 7B experiment: full observation, two dense rewards, GiGPO, LoRA weight sync, resumable training, `train.sh` + styx safety checks |
+| `279b417` | `full_text` observation, no-signal stop, GPU-size fix, text baseline and pilot v2 configs |
+| (this commit) | this document, plus the 8-hour time limit the main runs used |

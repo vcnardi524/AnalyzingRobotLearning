@@ -25,7 +25,7 @@ training/                             GRPO + GiGPO training, dense rewards (trai
 configs/grpo/                         GRPO configs, launched with ./train.sh <name>
 train.sh, slurms/_train.slurm         GRPO launcher with safety checks for the shared styx node
 tests/test_grpo.py, test_pickupdist.py, test_learner_math.py   CPU tests for the training path
-docs/pickupdist_grpo.md               the PickupDist 7B two-reward experiment: setup, rewards, how to run
+docs/pickupdist_grpo.md               GRPO work: implementation, all code changes, how to run on styx, results
 ```
 
 ## Environment setup on V100 (Tesla V100, sm_70) GPUs

@@ -1,6 +1,6 @@
 # Plan: GRPO on top of the MiniGrid baseline
 
-> **Update:** the first real experiment (Qwen2.5-7B, fully observed PickupDist, two dense rewards, GiGPO, styx H200) is described in `docs/pickupdist_grpo.md`. The weight-sync stub below has since been implemented (`LoRAVLLMPolicy`, plus `extra_engine_kwargs`/`lora_request` in `policy/llm.py`), and the launcher is `./train.sh`.
+> **Superseded:** this was the original skeleton plan. The implemented system, every code change, and the results of the first experiment are documented in `docs/pickupdist_grpo.md`.
 
 Status: **skeleton, nothing has been run.** Code lives in `training/`. The data-path pieces (advantages, samples, batching, loss) are written out fully and have CPU tests in `tests/test_grpo.py`. The learner and training loop are written but untested. The vLLM weight-sync path is a stub (`NotImplementedError`) until two small changes land in `policy/llm.py`.
 
