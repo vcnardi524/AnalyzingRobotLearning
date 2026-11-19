@@ -43,6 +43,7 @@ class Learner:
                                       "weights; probably does not fit a 16 GB V100 at 1.5B")
         from peft import LoraConfig, get_peft_model
 
+        torch.manual_seed(seed)  # LoRA A-matrix init (B starts at 0). Runs before 2026-11-19 did not seed this.
         self.model = get_peft_model(base, LoraConfig(
             r=grpo.lora_rank, lora_alpha=grpo.lora_alpha, lora_dropout=0.0,
             target_modules=list(grpo.lora_target_modules), task_type="CAUSAL_LM"))
