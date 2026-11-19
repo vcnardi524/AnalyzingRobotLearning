@@ -95,3 +95,64 @@ def all_plots(results_path: str) -> list[str]:
     out = os.path.dirname(results_path)
     return [probe_by_layer(res, out, res["iterations"][-1]), probe_by_layer(res, out, res["iterations"][1]),
             probe_over_training(res, out), cka_plots(res, out)]
+
+
+def reprobe_plots(results_path: str) -> list[str]:
+    """(1) per-layer curves for every concept; (2) band-averaged differences with 95% CIs."""
+    res = json.load(open(results_path))
+    out = os.path.dirname(results_path)
+    name = os.path.basename(results_path)[len("results_"):-len(".json")]
+    concepts = list(res["concepts"])
+    its = sorted({int(k.split("_")[1]) for k in res["probes"] if "_" in k})
+    last = its[-1]
+    n_layers = len(next(iter(res["probes"]["base"].values())))
+    cols = 3
+    rows_n = -(-len(concepts) // cols)
+    fig, axes = plt.subplots(rows_n, cols, figsize=(15, 3.6 * rows_n), sharex=True)
+    for ax, c in zip(axes.flat, concepts):
+        meta = res["concepts"][c]
+        for label, key in (("base", "base"), (f"distance @{last}", f"distance_{last}"), (f"semantic @{last}", f"semantic_{last}")):
+            col = COLORS[label.split()[0]]
+            ax.plot(range(n_layers), [r["test"] for r in res["probes"][key][c]], label=label, color=col,
+                    ls="--" if key == "base" else "-", lw=1.5 if key == "base" else 2)
+        ax.axhline(res["probes"]["base"][c][0]["baseline"], color="k", lw=0.8, ls=":", label="trivial baseline")
+        ax.axvspan(res["band"][0], res["band"][-1], color="#eee", zorder=0)
+        ax.set_title(f"{c} ({meta['group']}, {'R²' if meta['kind'] == 'regression' else 'acc'}, "
+                     f"n_test={res['probes']['base'][c][0]['n_test']})", fontsize=9)
+        ax.grid(alpha=0.3)
+    for ax in list(axes.flat)[len(concepts):]:
+        ax.axis("off")
+    axes.flat[0].legend(fontsize=7)
+    fig.suptitle(f"Probe test score by layer (shaded: band {res['band'][0]}-{res['band'][-1]} used for the tests)")
+    fig.tight_layout()
+    p1 = os.path.join(out, f"probes_{name}_by_layer.png")
+    fig.savefig(p1, dpi=130)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(10, 0.55 * len(concepts) * 3 + 1))
+    yt, labels = [], []
+    pairs = ((f"distance_{last}", "base", COLORS["distance"]), (f"semantic_{last}", "base", COLORS["semantic"]),
+             (f"distance_{last}", f"semantic_{last}", "#9467bd"))
+    y = 0
+    for c in concepts:
+        for x, b, col in pairs:
+            t = res["tests"].get(f"{c}|{x}-{b}")
+            if not t:
+                continue
+            ax.errorbar(t["diff"], y, xerr=[[t["diff"] - t["ci95"][0]], [t["ci95"][1] - t["diff"]]], fmt="o", color=col)
+            yt.append(y)
+            labels.append(f"{c}: {x.split('_')[0]} − {b.split('_')[0]}")
+            y += 1
+        y += 0.6
+    ax.axvline(0, color="k", lw=0.8)
+    ax.set_yticks(yt)
+    ax.set_yticklabels(labels, fontsize=8)
+    ax.invert_yaxis()
+    ax.set_xlabel(f"difference in probe score, mean over layers {res['band'][0]}-{res['band'][-1]} (95% cluster-bootstrap CI)")
+    ax.set_title(f"Model differences at iteration {last}")
+    ax.grid(alpha=0.3, axis="x")
+    fig.tight_layout()
+    p2 = os.path.join(out, f"probes_{name}_differences.png")
+    fig.savefig(p2, dpi=130)
+    plt.close(fig)
+    return [p1, p2]

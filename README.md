@@ -26,6 +26,8 @@ configs/grpo/                         GRPO configs, launched with ./train.sh <na
 train.sh, slurms/_train.slurm         GRPO launcher with safety checks for the shared styx node
 tests/test_grpo.py, test_pickupdist.py, test_learner_math.py   CPU tests for the training path
 docs/pickupdist_grpo.md               GRPO work: implementation, all code changes, how to run on styx, results
+analysis/, probe.sh                   representation probing of the GRPO checkpoints (probes, CKA, bootstrap)
+docs/probing.md                       probing method and results
 ```
 
 ## Environment setup on V100 (Tesla V100, sm_70) GPUs

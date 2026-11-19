@@ -107,3 +107,30 @@ def test_extraction_with_adapters_matches_manual_forward(states, tmp_path):
     for layer in range(3):
         assert np.allclose(h_base[4, layer], ref[layer][0, -1].numpy(), atol=1e-2)
     assert not np.allclose(h_base[:, 2], h_a[:, 2], atol=1e-3)  # adapter changes the last layer
+
+
+def test_extra_labels_consistent(states):
+    for s in states[:80]:
+        e = probe_data.extra_labels(s)
+        mission = s["mission"]
+        if e["target_type"] is not None:
+            assert e["target_color"] is None and e["target_type"] not in mission
+        if e["target_color"] is not None:
+            assert e["target_color"] not in mission
+        if s["front_match"] == "target":
+            assert e["target_closer"] == "target"  # facing a target: distance 0 beats any wrong object
+        if s["front_match"] == "wrong_object":
+            assert e["target_closer"] in ("wrong_object", None)
+
+
+def test_paired_bootstrap():
+    from analysis.probes import paired_bootstrap
+
+    rng = np.random.default_rng(0)
+    groups = np.repeat(np.arange(60), 5)
+    a = (rng.random((10, 300)) < 0.9).astype(float)
+    b = (rng.random((10, 300)) < 0.7).astype(float)
+    t = paired_bootstrap(a, b, groups, "classification")
+    assert 0.15 < t["diff"] < 0.25 and t["ci95"][0] > 0 and t["p_le_0"] == 0
+    same = paired_bootstrap(a, a, groups, "classification")
+    assert same["diff"] == 0 and same["ci95"] == [0.0, 0.0]

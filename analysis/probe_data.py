@@ -130,6 +130,65 @@ def build(seeds: range, per_seed: int = 6, facing_target: int = 2, facing_wrong:
     return states
 
 
+# ---------------------------------------------------------------- harder concepts (added after the first run)
+# front_match turned out to be trivially decodable (the prompt states the front object), so these
+# semantic concepts need the mission to be BOUND to the object list, which is never stated in the text.
+EXTRA_CONCEPTS = {
+    "target_closer": {"kind": "classification", "group": "semantic", "classes": ["target", "wrong_object"],
+                      "doc": "is a target reachable in fewer actions than the nearest wrong object (ties excluded)"},
+    "target_type": {"kind": "classification", "group": "semantic", "classes": ["ball", "box", "key"],
+                    "doc": "type of the nearest target, only for missions that name a COLOR only ('a red object')"},
+    "target_color": {"kind": "classification", "group": "semantic",
+                     "classes": ["red", "green", "blue", "purple", "yellow", "grey"],
+                     "doc": "color of the nearest target, only for missions that name a TYPE only ('a key')"},
+}
+
+
+def bfs_ready(env: ShapedEnv, positions: set) -> int | None:
+    """Fewest actions until the agent faces any of ``positions`` (same BFS as ShapedEnv.ready_distance)."""
+    from collections import deque
+
+    u, g = env.u, env.u.grid
+    if not positions:
+        return None
+    start = (int(u.agent_pos[0]), int(u.agent_pos[1]), int(u.agent_dir))
+    seen, queue = {start}, deque([(start, 0)])
+    while queue:
+        (x, y, d), dist = queue.popleft()
+        dx, dy = _FWD[d]
+        if (x + dx, y + dy) in positions:
+            return dist
+        nxt = [(x, y, (d - 1) % 4), (x, y, (d + 1) % 4)]
+        if 0 <= x + dx < g.width and 0 <= y + dy < g.height:
+            cell = g.get(x + dx, y + dy)
+            if cell is None or cell.can_overlap():
+                nxt.append((x + dx, y + dy, d))
+        for st in nxt:
+            if st not in seen:
+                seen.add(st)
+                queue.append((st, dist + 1))
+    return None
+
+
+def extra_labels(state: dict) -> dict:
+    env = ShapedEnv(ENV_ID, "none", full_obs=True)
+    env.reset(state["seed"])
+    x, y, d = state["agent"]
+    _place(env, x, y, d)
+    u, desc = env.u, env.u.instrs.desc
+    objs = {(i, j): o for i in range(u.width) for j in range(u.height)
+            if (o := u.grid.get(i, j)) is not None and o.can_pickup()}
+    targets = {p for p, o in objs.items() if env.match(o) == "full"}
+    wrong = set(objs) - targets
+    dt, dw = bfs_ready(env, targets), bfs_ready(env, wrong)
+    closer = None if dt is None or dw is None or dt == dw else ("target" if dt < dw else "wrong_object")
+    nearest = min(targets, key=lambda p: (bfs_ready(env, {p}) if bfs_ready(env, {p}) is not None else 99, p))
+    env.close()
+    return {"target_closer": closer,
+            "target_type": objs[nearest].type if desc.type is None else None,
+            "target_color": objs[nearest].color if desc.color is None else None}
+
+
 def save(states: list[dict], path: str) -> None:
     with open(path, "w") as f:
         for s in states:

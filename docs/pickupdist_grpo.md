@@ -251,7 +251,9 @@ grep '^iter' results/grpo/<name>/slurm-*.out | tail      # progress: success, re
 - **Unit bug found by the safety check:** a "35gb" MIG slice reports 32.5 GiB. The preflight threshold is now 90% of the nominal size.
 
 ## 6. Next steps
-1. **Representation analysis (not built yet):**
+> **Update 2026-11-19:** the representation analysis is built and has first results; see **`docs/probing.md`**. Headline: the distance model encodes the target's direction and the optimal action significantly more linearly than the semantic model, and both equally learned mission-object binding. Seed-1 replicates of both runs (`configs/grpo/pickupdist_7b_*_seed1.json`) are training to check robustness.
+
+1. **Representation analysis** (done for seed 0; see `docs/probing.md`):
    - Load each checkpoint on top of base Qwen-7B.
    - Run a fixed set of prompts (e.g. states from the eval-seed episodes) through it and save hidden states per layer.
    - Fit linear probes for "distance to target" and "front object matches mission" across checkpoints and layers.
@@ -265,4 +267,6 @@ grep '^iter' results/grpo/<name>/slurm-*.out | tail      # progress: success, re
 | `fee6ef5` | untested GRPO skeleton (`training/`, plan doc) |
 | `9b14d58` | PickupDist 7B experiment: full observation, two dense rewards, GiGPO, LoRA weight sync, resumable training, `train.sh` + styx safety checks |
 | `279b417` | `full_text` observation, no-signal stop, GPU-size fix, text baseline and pilot v2 configs |
-| (this commit) | this document, plus the 8-hour time limit the main runs used |
+| `d9a133e` | this document, plus the 8-hour time limit the main runs used |
+| `147f286` | probing pipeline (`analysis/`, `probe.sh`), seed-1 replicate configs |
+| (next commit) | harder semantic probes, cluster-bootstrap tests, `docs/probing.md` with results |

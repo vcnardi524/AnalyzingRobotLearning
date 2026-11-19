@@ -14,5 +14,5 @@ NTHREADS="${SLURM_CPUS_PER_TASK:-8}"
 export OMP_NUM_THREADS="$NTHREADS" MKL_NUM_THREADS="$NTHREADS" OPENBLAS_NUM_THREADS="$NTHREADS" TOKENIZERS_PARALLELISM=false
 source .venv/bin/activate
 python slurms/gpu_preflight.py --min-gb "$MIN_GPU_GB"
-echo "+ python -m analysis.run $PROBE_ARGS"
-python -m analysis.run $PROBE_ARGS
+echo "+ python -m ${PROBE_MODULE:-analysis.run} $PROBE_ARGS"
+python -m "${PROBE_MODULE:-analysis.run}" $PROBE_ARGS

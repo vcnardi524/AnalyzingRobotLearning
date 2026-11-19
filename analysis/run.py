@@ -32,6 +32,8 @@ def main(argv=None):
     p.add_argument("--seeds", default="0-249")
     p.add_argument("--model", default="Qwen/Qwen2.5-7B-Instruct")
     p.add_argument("--batch-size", type=int, default=16)
+    p.add_argument("--run-suffix", default="", help="probe results/grpo/pickupdist_7b_{distance,semantic}<suffix> "
+                                                     "(e.g. _seed1); the model names stay distance_<it>/semantic_<it>")
     a = p.parse_args(argv)
     if os.path.exists(os.path.join(a.out, "results.json")):
         raise SystemExit(f"{a.out} already has results; use a new --out")
@@ -48,7 +50,7 @@ def main(argv=None):
     from analysis.extract import last_token_states, load_base, with_adapters
 
     model, tok, revision = load_base(a.model)
-    adapters = {f"{run}_{it}": os.path.join(root, "checkpoints", f"iter_{it:04d}")
+    adapters = {f"{run}_{it}": os.path.join(root + a.run_suffix, "checkpoints", f"iter_{it:04d}")
                 for run, root in RUNS.items() for it in iterations}
     missing = [d for d in adapters.values() if not os.path.exists(os.path.join(d, "adapter_model.safetensors"))]
     if missing:
@@ -72,7 +74,7 @@ def main(argv=None):
     seeds = np.array([s["seed"] for s in states])
     train, val, test = seed_split(seeds)
     n_layers = next(iter(hidden.values())).shape[1]
-    results = {"model": a.model, "model_revision": revision, "iterations": iterations, "n_states": len(states),
+    results = {"model": a.model, "runs": {r: root + a.run_suffix for r, root in RUNS.items()}, "model_revision": revision, "iterations": iterations, "n_states": len(states),
                "n_layers": n_layers, "concepts": probe_data.CONCEPTS, "probes": {}, "cka": {},
                "split": {"train": int(train.sum()), "val": int(val.sum()), "test": int(test.sum())}}
     for name, h in hidden.items():

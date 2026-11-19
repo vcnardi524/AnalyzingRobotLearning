@@ -44,8 +44,11 @@ def _score(pred, Y, kind):
     return float((pred.argmax(1) == Y.argmax(1)).float().mean())
 
 
-def probe(X, y, kind, classes, train, val, test, device="cuda") -> dict:
-    """X: (N, H) array. y: N labels. train/val/test: boolean masks over the N rows."""
+def probe(X, y, kind, classes, train, val, test, device="cuda", return_rows=False) -> dict:
+    """X: (N, H) array. y: N labels. train/val/test: boolean masks over the N rows.
+
+    return_rows: also return per-test-row results for paired bootstrap tests ("rows": correct 0/1 for
+    classification, squared error for regression, plus "y_test" for regression)."""
     import torch
 
     X = torch.tensor(np.asarray(X, dtype=np.float32), device=device)
@@ -70,14 +73,52 @@ def probe(X, y, kind, classes, train, val, test, device="cuda") -> dict:
     val_scores = {a: _score(f(va), Y[va], kind) for a, f in solve(tr, ALPHAS).items()}
     best = max(val_scores, key=val_scores.get)
     final = solve(tr | va, (best,))[best]
-    test_score = _score(final(te), Y[te], kind)
+    pred_te = final(te)
+    test_score = _score(pred_te, Y[te], kind)
     if kind == "regression":
         baseline = 0.0
     else:
         counts = Y[tr | va].sum(0)
         baseline = float((Y[te].argmax(1) == counts.argmax()).float().mean())
-    return {"test": test_score, "baseline": baseline, "alpha": best, "val": val_scores[best],
-            "n_test": int(te.sum())}
+    out = {"test": test_score, "baseline": baseline, "alpha": best, "val": val_scores[best], "n_test": int(te.sum())}
+    if return_rows:
+        if kind == "regression":
+            out["rows"] = ((pred_te - Y[te]) ** 2)[:, 0].cpu().numpy()
+            out["y_test"] = Y[te][:, 0].cpu().numpy()
+        else:
+            out["rows"] = (pred_te.argmax(1) == Y[te].argmax(1)).float().cpu().numpy()
+    return out
+
+
+def paired_bootstrap(rows_a, rows_b, groups, kind, y=None, n_boot=2000, seed=0) -> dict:
+    """Difference (a - b) of a band-averaged score, with a 95% CI from a CLUSTER bootstrap over env seeds
+    (states from the same room are not independent).
+
+    rows_a, rows_b: (n_layers, n_test) per-row results of two models on the SAME test rows.
+    Score per layer: accuracy (mean of 0/1) or R^2 (1 - SSE/SST, needs y). Averaged over layers.
+    """
+    rng = np.random.default_rng(seed)
+    rows_a, rows_b = np.asarray(rows_a, dtype=np.float64), np.asarray(rows_b, dtype=np.float64)
+    groups = np.asarray(groups)
+    uniq = np.unique(groups)
+    members = [np.flatnonzero(groups == g) for g in uniq]
+
+    def score(r, idx):
+        if kind == "regression":
+            yy = y[idx]
+            sst = ((yy - yy.mean()) ** 2).sum()
+            return float(np.mean(1 - r[:, idx].sum(1) / sst))
+        return float(r[:, idx].mean())
+
+    all_idx = np.arange(rows_a.shape[1])
+    diff = score(rows_a, all_idx) - score(rows_b, all_idx)
+    boots = np.empty(n_boot)
+    for i in range(n_boot):
+        idx = np.concatenate([members[j] for j in rng.integers(0, len(uniq), len(uniq))])
+        boots[i] = score(rows_a, idx) - score(rows_b, idx)
+    lo, hi = np.percentile(boots, [2.5, 97.5])
+    return {"diff": diff, "ci95": [float(lo), float(hi)], "p_le_0": float((boots <= 0).mean()),
+            "n_test": int(rows_a.shape[1]), "n_groups": int(len(uniq))}
 
 
 def linear_cka(A, B, device="cuda") -> float:
