@@ -155,8 +155,11 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
               f"collect {record['collect_s']:.0f}s update {record['update_s']:.0f}s"
               + (f"  EVAL {record['eval']['success_rate']:.3f}" if "eval" in record else ""), flush=True)
         if grpo.max_no_signal_iterations and no_signal_streak >= grpo.max_no_signal_iterations:
-            print(f"no trainable samples for {no_signal_streak} iterations in a row (collapsed policy?); stopping "
-                  f"instead of using the GPU for nothing. State is in {ckpt('latest')}.", flush=True)
+            sr = record["advantages"]["success_rate"]
+            why = "the task is saturated (every group got identical returns)" if sr >= 0.5 else "the policy collapsed"
+            print(f"no trainable samples for {no_signal_streak} iterations in a row; likely {why} "
+                  f"(training success {sr:.2f}). Stopping instead of using the GPU for nothing. "
+                  f"State is in {ckpt('latest')}; kept checkpoints are in {os.path.dirname(ckpt('latest'))}.", flush=True)
             return EXIT_NO_SIGNAL
 
     open(os.path.join(run_dir, "DONE"), "w").close()

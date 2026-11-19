@@ -1,7 +1,7 @@
 # AnalyzingRobotLearning
 Analyzing how RL used to train agentic models changes the model's representation space. Class Project for CS291K-UCSB
 
-## Current state (2026-11-19)
+## Current state (2026-11-19, after the seed-1 replicates)
 
 **The experiment:**
 - We fine-tuned **Qwen2.5-7B-Instruct** with **GRPO** on the BabyAI **PickupDist** task (a room with 5 objects; "pick up the green key").
@@ -14,25 +14,27 @@ The details are in [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training)
 
 ![zero-shot success, grid vs text](docs/figures/observation_formats.png)
 
-**2. Both rewards teach the task.** Greedy success on 50 rooms never seen in training rises from 22% to about 85% within about 30 GRPO iterations (about 1–2 hours per run on one H200 MIG slice).
+**2. Both rewards teach the task, in both training seeds.** Greedy success on 50 rooms never seen in training rises from 22% to 72–88% within about 30 GRPO iterations (about 1–2 hours per run on one H200 MIG slice).
 
 ![training curves](docs/figures/training_curves.png)
 
-**3. GRPO only rewrote the second half of the network.** Layers 0–13 are unchanged. From layer about 15 on, both models move far from the base model (CKA about 0.6), and they stay more similar to each other (about 0.8) than to base.
+**3. GRPO only rewrote the second half of the network.** In all four trained models, layers 0–13 are unchanged (CKA with base about 0.99). From layer about 15 on, every model moves far from the base model (CKA about 0.6–0.7). This replicates. The figure shows seed 0.
 
 ![CKA by layer](docs/figures/cka_by_layer.png)
 
-**4. The distance reward left a specific spatial signature.**
-- Linear probes read the *direction to the target* and the *best next action* from the late layers significantly better in the distance model than in the semantic model.
-- The gap grows over training.
-- Both models equally learned the semantic skill the task requires: finding which object matches the mission (e.g. the color of "a key").
-- No semantic-specific signature has shown up yet.
+**4. Which reward was used does *not* yet show up reliably in the representations.**
+- **Seed 0** looked like a clear result: probes read the *direction to the target* and the *best next action* significantly better from the distance model.
+- **Seed 1 doesn't replicate it.** There the direction gap significantly **reverses** (−3.4 points). Seed 1 shows other significant differences instead, which seed 0 didn't have.
 
-![probe accuracy over training](docs/figures/probe_over_training.png)
+![distance minus semantic, per seed](docs/figures/probe_differences.png)
 
-![distance minus semantic, with 95% CIs](docs/figures/probe_differences.png)
+![probe accuracy over training, both seeds](docs/figures/probe_over_training.png)
 
-**Caveat and what's running:** these results are from **one training run per reward**. Seed-1 replicates of both runs are training now, and their probes run automatically afterwards; the findings count only if they replicate. Figures are regenerated with `python -m analysis.readme_figures`.
+**5. Seed variance is as large as the reward effect.** Two models trained with the *same* reward but different seeds differ as much (late-layer CKA 0.57 and 0.81) as models trained with different rewards (0.58–0.87). With one or two runs per reward, the representation differences can't be attributed to the reward.
+
+![same reward vs different reward](docs/figures/seed_vs_reward.png)
+
+**What this means / next:** the robust findings are (2) and (3). Telling reward effects apart from run-to-run variation needs several seeds per reward, a stronger contrast between the rewards, or both. See [docs/probing.md](docs/probing.md) §4–6. Figures are regenerated with `python -m analysis.readme_figures` (after `python -m analysis.seed_compare`).
 
 ## Baseline: a pretrained LLM acting in MiniGrid
 

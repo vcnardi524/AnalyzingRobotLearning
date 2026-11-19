@@ -4,14 +4,14 @@
 - does the distance model encode spatial concepts more strongly;
 - does the semantic model encode object/mission matching more strongly?
 
-**Status (2026-11-19):** seed-0 models probed; harder semantic probes and significance tests done; seed-1 replicates of both training runs in progress.
+**Status (2026-11-19, updated after the seed-1 replicates):** two training seeds per reward have been probed.
 
-**Headline so far (seed 0):**
-- The **distance** reward made the target's egocentric direction (+6.7 points, 95% CI [+4.2, +9.0]) and the optimal action (+5.4 [+3.1, +7.7]) more linearly decodable than the **semantic** reward did, in layers 19–28. The gap grows over training.
-- Both models equally learned to bind the mission to the right object (`target_color`: +13–15 points over base).
-- No semantic-specific signature has been found yet.
-- GRPO changed only layers 14–28; layers 0–13 are untouched.
+**Headline:**
+- **Robust:** GRPO changes only layers about 14–28; layers 0–13 stay at CKA about 0.99 with base, in all 4 models. Every model moves far from base in the late layers (CKA about 0.6–0.7).
+- **Not robust:** the seed-0 result (distance > semantic on `target_dir` and `opt_action`) does **not** replicate. In seed 1 the `target_dir` gap significantly **reverses** (−3.4 points), and other, different differences appear (§4).
+- **Why:** models trained with the same reward but different seeds differ as much as models trained with different rewards (late-layer CKA 0.57 / 0.81 vs 0.58–0.87). With two runs per reward, representation differences cannot be attributed to the reward.
 
+Sections 2–3 below are the seed-0 analysis as originally written. **Read them with §4 in mind.**
 ---
 
 ## 1. Method
@@ -156,14 +156,62 @@ Figures: `probes_v2_by_layer.png` (curves for all 9 concepts), `probes_v2_differ
 
 ---
 
-## 4. Caveats
-- **One training run per reward so far.** Seed-1 replicates (`configs/grpo/pickupdist_7b_{distance,semantic}_seed1.json`) are running; a difference counts as a finding only if it holds in both seeds.
-- **Linear decodability isn't usage.** A probe shows that information is linearly present, not that the policy relies on it. Causal tests (ablating or steering along probe directions) are a later step.
-- **Late checkpoints are post-convergence.** Training success plateaued around iteration 24–32, so iteration 80 reflects drift after convergence as well as learning.
-- **The text observation gives relative offsets** ("2 steps ahead, 1 step to your left"). So `target_dir` is partly computable from surface text: the model has to find the nearest target and read its offset. The finding is that this became *more linearly accessible* in the distance model, not that the model invented geometry.
+## 4. Replication with a second training seed (`results/probing/seed1`)
 
-## 5. Next steps
-1. Re-run extraction and probes on the seed-1 models once they finish, and check whether the §2 and §3 differences replicate:
-   `./probe.sh seed1 --run-suffix _seed1`, then `./probe.sh --reprobe results/probing/seed1`.
-2. Causal checks along the `target_dir` and semantic probe directions.
-3. Probe the *representation change* directly (model − base) to see what the LoRA update encodes.
+**Setup.**
+- Seed-1 replicates of both runs (`configs/grpo/pickupdist_7b_{distance,semantic}_seed1.json`) are identical to seed 0 except the seed, which changes the training rooms, the sampling, and the LoRA initialization.
+- **Training:**
+  - distance_seed1 finished 80 iterations, plateauing at **72%** greedy success (seed 0: 86%).
+  - semantic_seed1 reached **88%** at iteration 64, then stopped itself at iteration 67: it was saturated, and every group had identical returns for 3 iterations in a row.
+- Seed 1 is therefore probed at iterations **4, 12, 32 and 64**. The final comparison is at iteration 64; for seed 0 it's 80.
+- The probe inputs are identical to seed 0 (`states.jsonl` is byte-identical), so the two seeds can be compared directly.
+
+### 4.1 Distance − semantic, last common checkpoint (layers 19–28, 95% cluster-bootstrap CI)
+| Concept | seed 0 (iter 80) | seed 1 (iter 64) | Replicates? |
+|---|---|---|---|
+| target_dir | **+6.7 [+4.2, +9.0]** | **−3.4 [−5.8, −0.9]** | **no: reverses** |
+| opt_action | **+5.4 [+3.1, +7.7]** | −1.8 [−4.6, +1.2] | no |
+| dist (R²) | +0.3 [−2.6, +3.6] | +2.1 [−1.7, +5.6] | – (both n.s.) |
+| n_targets | +0.9 [−1.6, +3.5] | **+4.9 [+2.3, +8.0]** | no |
+| target_type | +1.1 [−4.5, +7.3] | **+9.1 [+2.9, +15.5]** | no |
+| target_color | +2.4 [−4.2, +8.6] | −1.7 [−7.4, +3.9] | – (both n.s.) |
+| target_closer | −0.5 [−1.9, +0.8] | −0.2 [−1.5, +1.3] | – (both n.s.) |
+
+- In seed 1, *distance* is the model whose `target_dir` decodability drops below base (0.755 vs base 0.788).
+- The `target_color` gain over base seen in both seed-0 models (+13–15 points) is much smaller in seed 1 (+1.5 / +3.2, n.s.). So "both models learn mission-object binding" doesn't replicate cleanly either.
+
+### 4.2 Reward effect vs seed effect (`analysis/seed_compare.py`, `results/probing/seed_compare.json`)
+Linear CKA between the final checkpoints, mean over layers 18–28:
+
+| Pair | Kind | CKA |
+|---|---|---|
+| distance s0 vs distance s1 | same reward, different seed | **0.567** |
+| semantic s0 vs semantic s1 | same reward, different seed | 0.809 |
+| distance s0 vs semantic s0 | different reward, same seed | 0.797 |
+| distance s1 vs semantic s1 | different reward, same seed | 0.580 |
+| distance s0 vs semantic s1 | different reward and seed | **0.872** |
+| semantic s0 vs distance s1 | different reward and seed | 0.755 |
+
+- Same-reward pairs are **not** more similar than different-reward pairs. The most similar pair overall is distance s0 vs semantic s1.
+- `distance_s1` is the odd one out: it's dissimilar to every other model, and it's also the weakest policy (72%).
+- **So run-to-run variation is at least as large as anything the reward did.** The seed-0 "spatial signature" is best explained as that variation, not as an effect of the reward.
+
+### 4.3 What did hold up
+1. The **location** of the change: layers 0–13 are untouched and layers about 15–28 are rewritten, in all 4 models.
+2. Its **size**: late-layer CKA with base is about 0.62–0.68 for every model.
+3. `facing` (control) stays at about 1.0, and `front_match` stays at ceiling everywhere. The probes behave sensibly; it's the between-model differences that don't replicate.
+
+## 5. Caveats
+- **Two training runs per reward.** That's enough to show the seed-0 difference doesn't replicate (§4), but not enough to estimate a reward effect. Cluster-bootstrap CIs cover probe-test noise within one pair of models, *not* run-to-run variation, which §4.2 shows is large.
+- **Linear decodability isn't usage.** A probe shows that information is linearly present, not that the policy relies on it. Causal tests (ablating or steering along probe directions) are a later step.
+- **Late checkpoints are post-convergence.** Training success plateaued around iteration 24–32, so the final checkpoints (80 / 64) reflect drift after convergence as well as learning. Final policies also differ in quality (72–88%).
+- **The text observation gives relative offsets** ("2 steps ahead, 1 step to your left"). So `target_dir` is partly computable from surface text: the model has to find the nearest target and read its offset.
+
+## 6. Next steps (revised after §4)
+1. **More seeds per reward** (e.g. 4–5 each; about 1–2 GPU-hours per run). Test the reward effect *across runs*: compare per-run probe scores between the two groups, rather than bootstrapping within one pair.
+2. **A stronger reward contrast,** so the reward effect can exceed seed variance. Options:
+   - a larger shaping coefficient;
+   - dense reward only, without the shared sparse success reward;
+   - shaping that conflicts more (e.g. reward facing distractors in the semantic run).
+3. **Compare at matched performance.** distance_s1 is a weaker policy; probing at checkpoints with equal eval success removes that confound.
+4. **The grid observation,** where the model must compute positions itself (needs a warm start; see the GRPO doc).

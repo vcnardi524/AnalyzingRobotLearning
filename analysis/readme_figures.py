@@ -3,7 +3,8 @@
     python -m analysis.readme_figures
 
 Colors follow the entity in every figure: distance = blue, semantic = orange, base = gray,
-distance-vs-semantic = aqua (first three slots of the dataviz reference palette).
+distance-vs-semantic = aqua (first three slots of the dataviz reference palette). Training seed is
+shown by line style: seed 0 solid / filled markers, seed 1 dashed / hollow markers.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 BLUE, ORANGE, AQUA, GRAY = "#2a78d6", "#eb6834", "#1baf7a", "#8c8b86"
 GRPO = "results/grpo/pickupdist_7b_{}/metrics.jsonl"
 PROBE = "results/probing/initial"
+SEEDS = [("", "initial", 80, "-", "seed 0"), ("_seed1", "seed1", 64, "--", "seed 1")]  # run suffix, probe tag, final it
 
 plt.rcParams.update({
     "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
@@ -47,19 +49,22 @@ def _end_label(ax, x, y, text, color, dy=0):
 
 
 def training_curves():
-    fig, ax = plt.subplots(figsize=(8, 4.2))
-    for run, color, label, dy in (("distance", BLUE, "distance reward", 7), ("semantic", ORANGE, "semantic reward", -7)):
-        ms = [json.loads(line) for line in open(GRPO.format(run))]
-        pts = [(m["iteration"], m["eval"]["success_rate"] * 100) for m in ms if "eval" in m]
-        x, y = zip(*pts)
-        ax.plot(x, y, color=color, lw=2, marker="o", ms=6, mec=SURFACE, mew=1.5, label=label)
-        _end_label(ax, x[-1], y[-1], f"{label}  {y[-1]:.0f}%", color, dy)
-    ax.set_xlim(-2, 104)
+    fig, ax = plt.subplots(figsize=(8.5, 4.4))
+    for run, color, label in (("distance", BLUE, "distance reward"), ("semantic", ORANGE, "semantic reward")):
+        for suffix, _, _, ls, seed in SEEDS:
+            ms = [json.loads(line) for line in open(GRPO.format(run + suffix))]
+            pts = [(m["iteration"], m["eval"]["success_rate"] * 100) for m in ms if "eval" in m]
+            x, y = zip(*pts)
+            ax.plot(x, y, color=color, lw=2, ls=ls, marker="o", ms=6, mew=1.5,
+                    mfc=color if ls == "-" else SURFACE, mec=color if ls == "--" else SURFACE, label=f"{label}, {seed}")
+            ax.annotate(f"{y[-1]:.0f}%", (x[-1], y[-1]), xytext=(6, 0), textcoords="offset points", va="center",
+                        fontsize=9, color=INK, fontweight="bold")
+    ax.set_xlim(-2, 92)
     ax.set_ylim(0, 100)
     ax.set_xlabel("GRPO iteration")
     ax.set_ylabel("greedy success on 50 held-out rooms (%)")
-    ax.set_title("Both rewards teach the task: 22% → ~85% success")
-    ax.legend(loc="lower right")
+    ax.set_title("Both rewards teach the task: 22% → 72–88% success (2 seeds each)")
+    ax.legend(loc="lower right", fontsize=9, handlelength=4)
     _save(fig, "training_curves.png")
 
 
@@ -92,55 +97,58 @@ def _band_mean(res, key, concept):
 
 
 def target_dir_over_training():
-    res = json.load(open(os.path.join(PROBE, "results_v2.json")))
-    its = sorted({int(k.split("_")[1]) for k in res["probes"] if "_" in k})
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), sharey=False)
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.4), sharey=False)
     for ax, concept, title in ((axes[0], "target_dir", "Direction to the target"),
                                (axes[1], "opt_action", "Best next action")):
-        base = _band_mean(res, "base", concept) * 100
-        for run, color, label, dy in (("distance", BLUE, "distance reward", 7), ("semantic", ORANGE, "semantic reward", -7)):
-            y = [base] + [_band_mean(res, f"{run}_{it}", concept) * 100 for it in its]
-            x = [0] + its
-            ax.plot(x, y, color=color, lw=2, marker="o", ms=6, mec=SURFACE, mew=1.5, label=label)
-            _end_label(ax, x[-1], y[-1], f"{y[-1]:.1f}%", color, dy)
-        ax.set_xscale("symlog", linthresh=4)
-        ax.set_xticks([0, 4, 12, 32, 80], ["0\n(base)", "4", "12", "32", "80"])
-        ax.set_xlim(-0.3, 140)
+        for _, tag, _, ls, seed in SEEDS:
+            res = json.load(open(os.path.join("results/probing", tag, "results_v2.json")))
+            its = sorted({int(k.split("_")[1]) for k in res["probes"] if "_" in k})
+            base = _band_mean(res, "base", concept) * 100
+            for run, color, label in (("distance", BLUE, "distance reward"), ("semantic", ORANGE, "semantic reward")):
+                y = [base] + [_band_mean(res, f"{run}_{it}", concept) * 100 for it in its]
+                x = list(range(len(its) + 1))  # 0=base, then 4, 12, 32, final (80 for seed 0, 64 for seed 1)
+                ax.plot(x, y, color=color, lw=2, ls=ls, marker="o", ms=6, mew=1.5,
+                        mfc=color if ls == "-" else SURFACE, mec=color if ls == "--" else SURFACE, label=f"{label}, {seed}")
+        ax.set_xticks(range(5), ["base", "4", "12", "32", "final\n(s0: 80, s1: 64)"])
+        ax.set_xlim(-0.3, 4.3)
         ax.set_xlabel("GRPO iteration")
         ax.set_ylabel(f"probe accuracy, layers {res['band'][0]}–{res['band'][-1]} (%)")
         ax.set_title(f"{title} ({concept})")
-    axes[0].legend(loc="upper left")
-    fig.suptitle("The distance reward makes spatial information more linearly readable; the semantic reward doesn't",
+    axes[0].legend(loc="upper left", fontsize=8, handlelength=4)
+    fig.suptitle("The seed-0 gap (distance > semantic) does not replicate in seed 1: there it reverses for target_dir",
                  x=0.01, ha="left", fontsize=12, color=INK2)
     fig.tight_layout()
     _save(fig, "probe_over_training.png")
 
 
 def probe_differences():
-    res = json.load(open(os.path.join(PROBE, "results_v2.json")))
-    last = max(int(k.split("_")[1]) for k in res["probes"] if "_" in k)
     order = [("target_dir", "direction to target (spatial)"), ("opt_action", "best next action (decision)"),
              ("dist", "actions to target, R² (spatial)"), ("target_color", "target's color, type-only missions (semantic)"),
              ("target_type", "target's type, color-only missions (semantic)"),
              ("target_closer", "target closer than wrong object (semantic)"), ("n_targets", "number of targets (semantic)")]
-    fig, ax = plt.subplots(figsize=(8.5, 4.4))
-    for i, (c, label) in enumerate(order):
-        t = res["tests"][f"{c}|distance_{last}-semantic_{last}"]
-        d, lo, hi = (v * 100 for v in (t["diff"], *t["ci95"]))
-        sig = lo > 0 or hi < 0
-        color = BLUE if sig and d > 0 else (ORANGE if sig else GRAY)
-        ax.plot([lo, hi], [i, i], color=color, lw=2, solid_capstyle="round")
-        ax.plot(d, i, "o", color=color, ms=8, mec=SURFACE, mew=1.5)
-        ax.annotate(f"{d:+.1f}", (hi, i), xytext=(6, 0), textcoords="offset points", va="center", fontsize=9,
-                    color=INK if sig else INK2, fontweight="bold" if sig else "normal")
+    fig, ax = plt.subplots(figsize=(9, 5.2))
+    for k, (_, tag, last, ls, seed) in enumerate(SEEDS):
+        res = json.load(open(os.path.join("results/probing", tag, "results_v2.json")))
+        for i, (c, label) in enumerate(order):
+            t = res["tests"][f"{c}|distance_{last}-semantic_{last}"]
+            d, lo, hi = (v * 100 for v in (t["diff"], *t["ci95"]))
+            sig = lo > 0 or hi < 0
+            color = BLUE if sig and d > 0 else (ORANGE if sig else GRAY)
+            y = i + (k - 0.5) * 0.34
+            ax.plot([lo, hi], [y, y], color=color, lw=2, ls=ls, solid_capstyle="round")
+            ax.plot(d, y, "o", ms=7, mew=1.5, mfc=color if k == 0 else SURFACE, mec=color if k else SURFACE, color=color)
+            ax.annotate(f"{d:+.1f} ({seed}, it {last})", (hi, y), xytext=(5, 0), textcoords="offset points", va="center",
+                        fontsize=8, color=INK if sig else INK2, fontweight="bold" if sig else "normal")
     ax.axvline(0, color=INK2, lw=1)
     ax.set_yticks(range(len(order)), [lbl for _, lbl in order])
     ax.invert_yaxis()
     ax.grid(axis="y", visible=False)
-    ax.set_xlabel("distance model − semantic model, probe score (points, 95% CI)")
-    ax.set_title(f"Where the two models differ (iteration {last}, layers {res['band'][0]}–{res['band'][-1]})")
-    ax.text(0.01, 0.98, "blue = significantly higher in the distance model\ngray = no significant difference",
-            transform=ax.transAxes, ha="left", va="top", fontsize=9, color=INK2)
+    ax.set_xlim(-8, 22)
+    ax.set_xlabel("distance model − semantic model, probe score (points, 95% CI, layers 19–28)")
+    ax.set_title("Model differences per seed: none is consistent across both seeds")
+    fig.text(0.99, -0.02, "blue = significantly higher in distance, orange = significantly higher in semantic, "
+             "gray = not significant;  filled/solid = seed 0, hollow/dashed = seed 1", ha="right", va="top",
+             fontsize=8, color=INK2)
     _save(fig, "probe_differences.png")
 
 
@@ -166,9 +174,32 @@ def cka_by_layer():
     _save(fig, "cka_by_layer.png")
 
 
+def seed_vs_reward():
+    res = json.load(open("results/probing/seed_compare.json"))
+    kinds = ["same reward, different seed", "different reward, same seed", "different reward and seed"]
+    fig, ax = plt.subplots(figsize=(8.5, 3.6))
+    for i, kind in enumerate(kinds):
+        for pair, k in res["kind"].items():
+            if k != kind:
+                continue
+            v = float(np.mean(res["cka"][pair][18:]))
+            ax.plot(v, i, "o", ms=9, color=AQUA if "different reward" in kind else GRAY, mec=SURFACE, mew=1.5)
+            ax.annotate(pair.replace("|", " vs ").replace("_s", " s"), (v, i), xytext=(0, 9), textcoords="offset points",
+                        ha="center", fontsize=8, color=INK2)
+    ax.set_yticks(range(len(kinds)), kinds)
+    ax.invert_yaxis()
+    ax.set_ylim(len(kinds) - 0.4, -0.7)
+    ax.set_xlim(0.5, 0.95)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("linear CKA, layers 18–28, final checkpoints (1 = identical)")
+    ax.set_title("Same-reward models differ as much as different-reward models")
+    _save(fig, "seed_vs_reward.png")
+
+
 if __name__ == "__main__":
     observation_formats()
     training_curves()
     target_dir_over_training()
     probe_differences()
     cka_by_layer()
+    seed_vs_reward()

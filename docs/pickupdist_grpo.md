@@ -251,7 +251,11 @@ grep '^iter' results/grpo/<name>/slurm-*.out | tail      # progress: success, re
 - **Unit bug found by the safety check:** a "35gb" MIG slice reports 32.5 GiB. The preflight threshold is now 90% of the nominal size.
 
 ## 6. Next steps
-> **Update 2026-11-19:** the representation analysis is built and has first results; see **`docs/probing.md`**. Headline: the distance model encodes the target's direction and the optimal action significantly more linearly than the semantic model, and both equally learned mission-object binding. Seed-1 replicates of both runs (`configs/grpo/pickupdist_7b_*_seed1.json`) are training to check robustness.
+> **Update 2026-11-19:**
+> - The representation analysis and the seed-1 replicates are done; see **`docs/probing.md`**.
+> - Seed-1 training: distance 72%, semantic 88% (stopped itself at iteration 67, saturated).
+> - **The seed-0 probing difference between the rewards did not replicate.** Seed variance is as large as the reward effect.
+> - What replicates: GRPO rewrites only layers about 15–28, by a similar amount in every model.
 
 1. **Representation analysis** (done for seed 0; see `docs/probing.md`):
    - Load each checkpoint on top of base Qwen-7B.

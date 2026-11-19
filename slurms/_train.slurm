@@ -37,7 +37,7 @@ status=0
 case $status in
   0) echo "training finished after $SECONDS s" ;;
   3) echo "stopped on the time budget after $SECONDS s; continue with: ./train.sh --resume $RUN_DIR" ;;
-  4) echo "stopped: no learning signal for several iterations (see metrics.jsonl) after $SECONDS s" ;;
+  4) echo "stopped: no learning signal for several iterations (saturated or collapsed; see metrics.jsonl) after $SECONDS s" ;;
   *) echo "training FAILED (exit $status) after $SECONDS s; state up to the last finished iteration is in $RUN_DIR/checkpoints/latest" ;;
 esac
 exit "$status"
