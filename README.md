@@ -1,6 +1,39 @@
 # AnalyzingRobotLearning
 Analyzing how RL used to train agentic models changes the model's representation space. Class Project for CS291K-UCSB
 
+## Current state (2026-11-19)
+
+**The experiment:**
+- We fine-tuned **Qwen2.5-7B-Instruct** with **GRPO** on the BabyAI **PickupDist** task (a room with 5 objects; "pick up the green key").
+- We did this **twice**. Both runs are identical except for the dense reward: one rewards **moving closer to the target** (`distance`), the other rewards **engaging the right object** by color/type (`semantic`).
+- We then probed both models' hidden states to see whether the different rewards left different marks on their **internal representations**.
+
+The details are in [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) and [docs/probing.md](docs/probing.md) (representations).
+
+**1. The observation format decides whether learning can start.** The untrained model can't read an ASCII map of the room: it walks into walls forever. A plain-text description of the room works, so all training uses text.
+
+![zero-shot success, grid vs text](docs/figures/observation_formats.png)
+
+**2. Both rewards teach the task.** Greedy success on 50 rooms never seen in training rises from 22% to about 85% within about 30 GRPO iterations (about 1–2 hours per run on one H200 MIG slice).
+
+![training curves](docs/figures/training_curves.png)
+
+**3. GRPO only rewrote the second half of the network.** Layers 0–13 are unchanged. From layer about 15 on, both models move far from the base model (CKA about 0.6), and they stay more similar to each other (about 0.8) than to base.
+
+![CKA by layer](docs/figures/cka_by_layer.png)
+
+**4. The distance reward left a specific spatial signature.**
+- Linear probes read the *direction to the target* and the *best next action* from the late layers significantly better in the distance model than in the semantic model.
+- The gap grows over training.
+- Both models equally learned the semantic skill the task requires: finding which object matches the mission (e.g. the color of "a key").
+- No semantic-specific signature has shown up yet.
+
+![probe accuracy over training](docs/figures/probe_over_training.png)
+
+![distance minus semantic, with 95% CIs](docs/figures/probe_differences.png)
+
+**Caveat and what's running:** these results are from **one training run per reward**. Seed-1 replicates of both runs are training now, and their probes run automatically afterwards; the findings count only if they replicate. Figures are regenerated with `python -m analysis.readme_figures`.
+
 ## Baseline: a pretrained LLM acting in MiniGrid
 
 The baseline uses a pretrained LLM (default `Qwen/Qwen2.5-1.5B-Instruct`) as the policy for a BabyAI task in MiniGrid (`BabyAI-GoToRedBallNoDists-v0`, "go to the red ball"). Each step, the model gets the instruction, a text rendering of the agent's partial view, and its recent actions, and outputs exactly one action. MiniGrid handles every state transition and decides whether the task succeeded.
