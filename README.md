@@ -12,27 +12,27 @@ The details are in [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training)
 
 **1. The observation format decides whether learning can start.** The untrained model can't read an ASCII map of the room: it walks into walls forever. A plain-text description of the room works, so all training uses text.
 
-![zero-shot success, grid vs text](docs/figures/observation_formats.png)
+![zero-shot success, grid vs text](results/figures/observation_formats.png)
 
 **2. Both rewards teach the task, in both training seeds.** Greedy success on 50 rooms never seen in training rises from 22% to 72–88% within about 30 GRPO iterations (about 1–2 hours per run on one H200 MIG slice).
 
-![training curves](docs/figures/training_curves.png)
+![training curves](results/figures/training_curves.png)
 
 **3. GRPO only rewrote the second half of the network.** In all four trained models, layers 0–13 are unchanged (CKA with base about 0.99). From layer about 15 on, every model moves far from the base model (CKA about 0.6–0.7). This replicates. The figure shows seed 0.
 
-![CKA by layer](docs/figures/cka_by_layer.png)
+![CKA by layer](results/figures/cka_by_layer.png)
 
 **4. Which reward was used does *not* yet show up reliably in the representations.**
 - **Seed 0** looked like a clear result: probes read the *direction to the target* and the *best next action* significantly better from the distance model.
 - **Seed 1 doesn't replicate it.** There the direction gap significantly **reverses** (−3.4 points). Seed 1 shows other significant differences instead, which seed 0 didn't have.
 
-![distance minus semantic, per seed](docs/figures/probe_differences.png)
+![distance minus semantic, per seed](results/figures/probe_differences.png)
 
-![probe accuracy over training, both seeds](docs/figures/probe_over_training.png)
+![probe accuracy over training, both seeds](results/figures/probe_over_training.png)
 
 **5. Seed variance is as large as the reward effect.** Two models trained with the *same* reward but different seeds differ as much (late-layer CKA 0.57 and 0.81) as models trained with different rewards (0.58–0.87). With one or two runs per reward, the representation differences can't be attributed to the reward.
 
-![same reward vs different reward](docs/figures/seed_vs_reward.png)
+![same reward vs different reward](results/figures/seed_vs_reward.png)
 
 **What this means / next:** the robust findings are (2) and (3). Telling reward effects apart from run-to-run variation needs several seeds per reward, a stronger contrast between the rewards, or both. See [docs/probing.md](docs/probing.md) §4–6. Figures are regenerated with `python -m analysis.readme_figures` (after `python -m analysis.seed_compare`).
 
@@ -50,18 +50,17 @@ policy/action_parser.py               JSON action parsing + validation
 policy/llm.py                         VLLMPolicy (primary), HFPolicy (fallback), test policies
 evaluation/run_episode.py             interaction loop; K rollouts per task condition, batched
 evaluation/metrics.py                 success rate, lengths, invalid rate, latency, tokens
-runner/config.py                      every setting + default, defined once (stdlib only)
-runner/run.py                         runs experiments: load model once, play seeds x K rollouts, save
-run.sh                                one entry point for versioned experiments (configs/<name>.json)
-configs/*.json                        experiment configs; runs sharing a model run in one Slurm job
-slurms/_job.slurm, slurms/resolve.py  the one job template + config validator/grouper used by run.sh
-tests/test_baseline.py                CPU-only tests (no model needed)
-training/                             GRPO + GiGPO training, dense rewards (training/rewards.py)
-configs/grpo/                         GRPO configs, launched with ./train.sh <name>
-train.sh, slurms/_train.slurm         GRPO launcher with safety checks for the shared styx node
-tests/test_grpo.py, test_pickupdist.py, test_learner_math.py   CPU tests for the training path
+evaluation/__main__.py                task "evaluation": load model once, play seeds x K rollouts, save
+training/                             task "training": GRPO + GiGPO, dense rewards (training/rewards.py)
+analysis/                             task "analysis": probing of the GRPO checkpoints (probes, CKA, bootstrap)
+runner/config.py                      every shared setting + default, defined once (stdlib only), incl. pod vs styx
+runner/run.py                         the one run file: unpack a job spec, record run_info.json, run <task>/__main__.py
+run.sh                                the one entry point for every experiment (experiments/<name>.json)
+experiments/*.json                    experiments; "task" names the package that runs them
+slurms/_job.slurm, slurms/resolve.py  the one job template + experiment validator/grouper used by run.sh
+results/figures/                      README figures (python -m analysis.readme_figures); the rest of results/ is not in git
+tests/                                CPU-only tests (no model needed)
 docs/pickupdist_grpo.md               GRPO work: implementation, all code changes, how to run on styx, results
-analysis/, probe.sh                   representation probing of the GRPO checkpoints (probes, CKA, bootstrap)
 docs/probing.md                       probing method and results
 ```
 
@@ -88,7 +87,7 @@ python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwe
 
 # 3. Sanity checks that don't need a GPU
 python -m pytest                     # all tests run on CPU
-python -m runner.run --model-backend random --seeds 0-4
+python -m evaluation --model-backend random --seeds 0-4
 
 # 4. On a V100: a quick end-to-end check through the experiment runner
 ./run.sh smoke --tag setup_check      # 3 short Slurm jobs; results in results/smoke_setup_check/
@@ -97,7 +96,7 @@ python -m runner.run --model-backend random --seeds 0-4
 srun -p gpu --gres=gpu:1 --mem=32G -t 60 --pty bash
 source .venv/bin/activate
 nvidia-smi                           # expect "Tesla V100-..."
-python -m runner.run --seeds 0
+python -m evaluation --seeds 0
 ```
 
 Troubleshooting on V100:
@@ -108,44 +107,60 @@ Troubleshooting on V100:
 
 ## Running experiments (versioned)
 
-Versioned experiments go through `./run.sh`, which follows the same layout as `rust-ML-runtime/vllm_playground`. Each experiment is a config file `configs/<name>.json`.
+Every experiment goes through `./run.sh`, which follows the same layout as `rust-ML-runtime/vllm_playground`. An experiment is one file, `experiments/<name>.json`, holding everything needed to run it. Its `"task"` names the package that runs it:
 
-**Runs that share a model are grouped into one Slurm job** (one GPU). The job loads the model into vLLM once, then runs that model's runs one after another, in config order. CoT on/off, K, temperature, seeds and env settings all change per run on the same loaded engine. Different models become separate jobs, which run in parallel. For example, `smoke_models` (3 models × 3 runs) is 3 jobs.
+| task | package | what a run is | jobs |
+|---|---|---|---|
+| `evaluation` | `evaluation/` | seeds × K rollouts of a frozen model | runs that share a model share **one** job (the model is loaded once) |
+| `training` | `training/` | one GRPO training run | one job (one GPU) per run |
+| `analysis` | `analysis/` | one probing step (`probe`, `reprobe` or `seed_compare`) | one job per run |
 
-If one run fails, the job writes `error.txt` in that run's folder and continues with the next run. Each job compiles kernels into its own node-local cache in `/tmp`. The shared `~/.triton` cache on BeeGFS raced when two jobs compiled the same kernel at the same moment.
+How a run executes: `run.sh` validates the experiment (`slurms/resolve.py`) and writes one job spec per Slurm job. Every job (`slurms/_job.slurm`) runs `python -m runner.run --spec <spec.json>`. That one run file:
+1. unpacks the spec;
+2. records `run_info.json` in each run directory (spec, host, GPU, Slurm job, versions, git; completed with the exit code when the job ends);
+3. checks that `<task>/__init__.py` and `<task>/__main__.py` exist;
+4. runs `<task>/__main__.py`'s `run_job(spec)`.
+
+Each job compiles kernels into its own node-local cache in `/tmp`. The shared `~/.triton` cache on BeeGFS raced when two jobs compiled the same kernel at the same moment. If one evaluation run fails, the job writes `error.txt` in that run's folder and continues with the next run.
 
 ```bash
-./run.sh --list                         # list experiments
-./run.sh --dry-run baseline_v1          # show the jobs, the runs in each, their args and sbatch flags
-./run.sh baseline_v1                    # submit every run -> results/baseline_v1/<run>/
-./run.sh baseline_v1 --only cot_greedy  # just one run (repeatable)
-./run.sh baseline_v1 --tag v2           # new copy in results/baseline_v1_v2/
-./run.sh --local debug_random           # run inline on this node (no Slurm)
-./run.sh --after 12345 baseline_v1      # start only after job 12345 succeeds
+./run.sh --list                             # list experiments (with their task)
+./run.sh --dry-run baseline_v1              # validate; show the jobs, the runs in each, their settings and sbatch flags
+./run.sh baseline_v1                        # submit every run -> results/baseline_v1/<run>/
+./run.sh baseline_v1 --only cot_greedy      # just one run (repeatable)
+./run.sh baseline_v1 --tag v2               # new copy in results/baseline_v1_v2/
+./run.sh --local debug_random               # run inline on this node (no Slurm)
+./run.sh --after 12345 baseline_v1          # start only after job 12345 succeeds (afterok)
+./run.sh --after-any 12345 pickupdist_7b_grpo --only semantic   # start when job 12345 ends, whatever the outcome
+./run.sh pickupdist_7b_grpo --only distance --resume            # continue a training run that stopped
 ```
 
+**Clusters.** `slurm.cluster` is `"pod"` (default: V100s on partition `gpu`, fp16 only, `--mem` allowed) or `"styx"` (shared H200 MIG slices: a typed `gpu_type` is required and `mem` must be null). The rules for each live in one place, `CLUSTERS` in `runner/config.py`. `run.sh` detects which cluster it is on from the hostname (override with `CLUSTER=pod|styx`) and refuses to submit an experiment meant for the other one. `--dry-run` works anywhere.
+
 Results are never overwritten:
-- `run.sh` refuses if `results/<name>[_<tag>]/<run>/` already exists, or if the config changed since that experiment was first submitted. Use `--tag` for a new version.
-- Each experiment directory keeps a copy of its config as `experiment.json`.
-- Each run directory gets `config.json`, `episodes.jsonl`, `metrics.json`, `env.txt` (GPU, driver, package versions), `git.txt` (commit and uncommitted files, recorded at submit time), and `error.txt` if the run failed.
-- Each job gets `results/<name>[_<tag>]/_jobs/<job>_<time>/` with `spec.json` (the runs and their exact arguments), `env.txt` and the Slurm log.
-- Every run is appended to `configs/runs.tsv` with its job ID.
+- `run.sh` refuses if `results/<name>[_<tag>]/<run>/` already exists (except with `--resume`), or if the experiment file changed since it was first submitted. Use `--tag` for a new version.
+- Before submitting, `run.sh` checks that the model is in the local HF cache (jobs run offline) and asks Slurm to validate the request (`sbatch --test-only`). Inside a Slurm job, `slurms/gpu_preflight.py` checks that the job got the requested number of empty GPUs of the requested size.
+- Each experiment directory keeps a copy of its experiment file as `experiment.json`.
+- Each run directory gets `run_info.json`, `env.txt` (GPU, driver, package versions), `git.txt` (commit and uncommitted files, recorded at submit time), the task's own files (see below), and `error.txt` if the run failed.
+- Each job gets `results/<name>[_<tag>]/_jobs/<job>_<time>/` with `spec.json` (the runs and their exact settings), `env.txt` and the Slurm log.
+- Every run is appended to `experiments/runs.tsv` with its job ID.
 
 Commit before running real experiments, so `git.txt` points at exactly the code that ran.
 
-Config format. Every setting and its default is defined once, in `runner/config.py`. The config schema, the validation in `slurms/resolve.py`, the CLI flags of `runner/run.py` and the defaults used by the library code all come from there. To add a setting, add one field there. Unknown keys and wrong types are errors, so typos fail at submit time:
+Experiment format. Every setting and its default is defined once, next to the code that uses it: `runner/config.py` (model, env, evaluation runs, slurm), `training/config.py` (`grpo`) and `analysis/config.py` (`analysis`). The validation in `slurms/resolve.py`, the CLI flags of `python -m evaluation` and the defaults used by the library code all come from there. To add a setting, add one field there. Unknown keys and wrong types are errors, so typos fail at submit time. An evaluation experiment:
 
 ```json
 {
   "description": "one line shown by --list",
   "notes": "free text: why, what you expect, what changed",
+  "task": "evaluation",
   "seed": 0,
   "model": {"id": "Qwen/Qwen2.5-1.5B-Instruct", "backend": "vllm", "dtype": "float16",
             "revision": null, "gpu_memory_utilization": 0.85, "max_model_len": 8192, "device": "cuda"},
   "env":   {"id": "BabyAI-GoToRedBallNoDists-v0", "obs_format": "grid", "history_format": "pairs",
             "history_len": null, "max_steps": 64, "max_retries": 2,
             "allowed_actions": ["TURN_LEFT", "..."]},
-  "slurm": {"partition": "gpu", "gpus": 1, "cpus": 8, "mem": "48G", "time": "2:00:00"},
+  "slurm": {"cluster": "pod", "partition": "gpu", "gpus": 1, "gpu_type": null, "cpus": 8, "mem": "48G", "time": "2:00:00"},
   "runs": [
     {"name": "act_greedy", "seeds": "0-19"},
     {"name": "cot_greedy", "seeds": "0-19", "reasoning": true},
@@ -155,22 +170,22 @@ Config format. Every setting and its default is defined once, in `runner/config.
 }
 ```
 
-- Every key except `seed` and `runs` has a default; those defaults are the values shown above.
-- Run keys: `name`, `seeds`, `k`, `temperature` (0 means greedy), `top_p`, `reasoning`, `max_new_tokens`, and `seed`.
-- A run can pass its own `model` and/or `env` object to override the top-level ones. A run with a different `model` goes into a different job; in the example, `q7b_act` is a second job.
-- `slurm` sets the resources for **each job**, so `time` has to cover all the runs grouped into that job. Per-run `slurm` keys are rejected.
+- `task`, `seed` and `runs` are required; every other key has a default, and those defaults are the values shown above.
+- Evaluation run keys: `name`, `notes`, `seeds`, `k`, `temperature` (0 means greedy), `top_p`, `reasoning`, `max_new_tokens`, and `seed`. A run can pass its own `model` and/or `env` object to override keys of the top-level ones. A run with a different `model` goes into a different job; in the example, `q7b_act` is a second job.
+- For evaluation, `slurm` sets the resources for **each job**, so `time` has to cover all the runs grouped into that job, and per-run `slurm` keys are rejected.
+- Training experiments add a `grpo` section and analysis experiments an `analysis` section (see `experiments/pickupdist_7b_grpo.json` and `experiments/probing.json`). Their runs are separate jobs, so a run may override `seed`, `model`, `env`/`grpo`/`analysis` and `slurm`; a run's section is the top-level one with the run's keys on top.
 - Rollout k of env seed s samples with seed `seed + 1000*s + k`, so a config fixes every sampling seed. How exactly results reproduce:
   - **Greedy runs:** identical when rerun with the same job grouping. Regrouped runs can split at near-ties; we saw one at step 33 of a CoT run.
   - **Sampled runs:** vLLM's seeded sampling isn't bit-exact across separate jobs, because tiny GPU floating-point differences can flip a token when the random draw lands near a boundary. In a check, 3 of 4 rollouts matched token for token over 64 steps, and one diverged at step 12. Compare sampled runs statistically, not token by token.
 
 ### Ad-hoc runs
 
-For quick debugging outside the versioned system, call the CLI directly. It writes to `runs/<timestamp>_<tag>/`.
+For quick debugging outside the versioned system, run the evaluation package directly. It writes to `runs/<timestamp>_<tag>/` (no `run_info.json`, nothing in `results/`).
 
 ```bash
-python -m runner.run --seeds 0-19 --reasoning
-python -m runner.run --model-backend hf --model-device cpu --seeds 0 --env-max-steps 20
-python -m runner.run --help     # every setting, generated from runner/config.py
+python -m evaluation --seeds 0-19 --reasoning
+python -m evaluation --model-backend hf --model-device cpu --seeds 0 --env-max-steps 20
+python -m evaluation --help     # every setting, generated from runner/config.py
 ```
 
 Each run directory contains:

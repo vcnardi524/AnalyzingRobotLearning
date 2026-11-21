@@ -1,9 +1,7 @@
-"""GRPO training loop. Normally launched by ./train.sh (Slurm); see docs/grpo_plan.md.
+"""Training task: GRPO on top of the baseline (see docs/grpo_plan.md, docs/pickupdist_grpo.md).
 
-    python -m training.train --config configs/grpo/<name>.json --run-dir results/grpo/<name>
-    python -m training.train --resume results/grpo/<name>        # continue a stopped run
-
-Run directory (never overwritten; --resume only appends):
+Normally run by runner/run.py from a job spec (./run.sh <experiment> with "task": "training"). Every
+training run is its own job; run_job trains the spec's single run into its run directory:
 
     config.json                  resolved settings, versions, git
     metrics.jsonl                one line per iteration (rollout, advantage, update, eval stats)
@@ -13,6 +11,9 @@ Run directory (never overwritten; --resume only appends):
     checkpoints/iter_NNNN/       LoRA adapter after iteration N, at checkpoint_schedule iterations
     checkpoints/latest/          adapter + optimizer state after the last finished iteration (resume)
     DONE                         written when all iterations finished
+
+Resume a stopped run by rerunning the same ./run.sh command with --resume; the resolved settings must
+match the run's config.json.
 
 Exit codes: 0 finished, 3 stopped early on the time budget (resume with --resume), 4 stopped because
 max_no_signal_iterations consecutive iterations had nothing to train on (collapsed policy), 1 error.
@@ -31,7 +32,7 @@ from environments.observation_encoder import ENCODER_VERSION
 from evaluation.metrics import compute_metrics
 from evaluation.run_episode import save_episodes
 from policy.prompt import PROMPT_VERSION
-from runner.config import ConfigError
+from runner.config import ConfigError, EnvConfig, ModelConfig, from_dict
 from runner.run import git_info, package_versions
 from training import config as TC
 from training.advantages import assign_advantages, gigpo_advantages
@@ -39,6 +40,7 @@ from training.samples import build_samples
 
 EXIT_TIME_BUDGET = 3
 EXIT_NO_SIGNAL = 4
+RESUME_HINT = "rerun the same ./run.sh command with --resume"
 
 
 def _append_jsonl(path: str, record: dict) -> None:
@@ -61,35 +63,49 @@ def advantages_for(trajs, grpo):
     return assign_advantages(trajs, grpo.reward, grpo.advantage_scale)
 
 
-def train(config_path: str | None, run_dir: str, resume: bool = False, time_budget_h: float | None = None) -> int:
+def settings(entry: dict):
+    """The run's resolved sections, rebuilt (and re-validated) from the spec entry."""
+    where = f"run {entry['name']}"
+    model = from_dict(ModelConfig, entry["model"], f"{where}: model")
+    env = from_dict(EnvConfig, entry["env"], f"{where}: env")
+    grpo = from_dict(TC.GRPOConfig, entry["grpo"], f"{where}: grpo")
+    TC.check_run(model, env, grpo, where)
+    return model, env, grpo
+
+
+def train(entry: dict, resume: bool = False) -> int:
     from training.learner import Learner
     from training.rollouts import LoRAVLLMPolicy, collect, evaluate
 
-    if resume:
-        config_path = os.path.join(run_dir, "config_file.json")
-    model_cfg, env_cfg, grpo, _slurm, seed, raw = TC.load(config_path)
-    budget_h = grpo.time_budget_h if time_budget_h is None else time_budget_h
+    run_dir, seed = entry["run_dir"], entry["seed"]
+    model_cfg, env_cfg, grpo = settings(entry)
+    budget_h = entry.get("time_budget_h") or grpo.time_budget_h
     budget_s = budget_h * 3600 if budget_h > 0 else None
     t_start = time.perf_counter()
     ckpt = lambda name: os.path.join(run_dir, "checkpoints", name)  # noqa: E731
     metrics_path = os.path.join(run_dir, "metrics.jsonl")
+    resolved = {"model": asdict(model_cfg), "env": asdict(env_cfg), "grpo": asdict(grpo), "seed": seed}
 
     if resume:
-        start_it = _last_finished_iteration(run_dir) + 1
         if os.path.exists(os.path.join(run_dir, "DONE")):
             print(f"{run_dir} is already finished")
             return 0
+        if not os.path.exists(ckpt("latest")):
+            raise SystemExit(f"{run_dir} has no checkpoints/latest to resume from; start a new run with --tag")
+        stored = json.load(open(os.path.join(run_dir, "config.json")))
+        changed = [k for k in resolved if stored.get(k) != resolved[k]]
+        if changed:
+            raise SystemExit(f"{run_dir}: settings {changed} differ from the run's config.json; refusing to resume "
+                             f"a run with different settings (use --tag for a new run)")
+        start_it = _last_finished_iteration(run_dir) + 1
         print(f"resuming {run_dir} at iteration {start_it}", flush=True)
     else:
-        if os.path.exists(os.path.join(run_dir, "metrics.jsonl")):
-            raise FileExistsError(f"{run_dir} already has a run; use --resume or a new directory")
+        if os.path.exists(metrics_path):
+            raise FileExistsError(f"{run_dir} already has a run; use --resume or a new --tag")
         for sub in ("rollouts", "eval", "checkpoints"):
             os.makedirs(os.path.join(run_dir, sub), exist_ok=True)
-        with open(os.path.join(run_dir, "config_file.json"), "w") as f:
-            json.dump(raw, f, indent=2)  # exactly what --resume reloads
         with open(os.path.join(run_dir, "config.json"), "w") as f:
-            json.dump({"config_file": config_path, "model": asdict(model_cfg), "env": asdict(env_cfg),
-                       "grpo": asdict(grpo), "seed": seed, "prompt_version": PROMPT_VERSION,
+            json.dump({"name": entry["name"], **resolved, "prompt_version": PROMPT_VERSION,
                        "encoder_version": ENCODER_VERSION, "versions": package_versions(), "git": git_info()},
                       f, indent=2)
         start_it = 1
@@ -113,7 +129,7 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
     no_signal_streak = 0
     for it in range(start_it, grpo.iterations + 1):
         if budget_s and last_iter_s and time.perf_counter() - t_start + 1.3 * last_iter_s > budget_s:
-            print(f"time budget: stopping before iteration {it}; resume with --resume {run_dir}", flush=True)
+            print(f"time budget: stopping before iteration {it}; {RESUME_HINT}", flush=True)
             return EXIT_TIME_BUDGET
         t0 = time.perf_counter()
         record: dict = {"iteration": it}
@@ -166,23 +182,22 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
     return 0
 
 
-def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--config", help="configs/grpo/<name>.json (new run)")
-    p.add_argument("--run-dir", help="where the run is written (new run)")
-    p.add_argument("--resume", metavar="RUN_DIR", help="continue a stopped run")
-    p.add_argument("--time-budget-h", type=float, default=None,
-                   help="override grpo.time_budget_h (train.sh passes the Slurm time limit minus a margin)")
-    args = p.parse_args(argv)
-    if bool(args.resume) == bool(args.config):
-        p.error("give either --config + --run-dir, or --resume")
-    if args.config and not args.run_dir:
-        p.error("--run-dir is required with --config")
+def run_job(spec: dict) -> int:
+    """Train the spec's single run (training jobs hold one run each)."""
+    if len(spec["runs"]) != 1:
+        raise SystemExit(f"a training job holds exactly one run, got {len(spec['runs'])}")
     try:
-        sys.exit(train(args.config, args.resume or args.run_dir, resume=bool(args.resume),
-                       time_budget_h=args.time_budget_h))
+        return train(spec["runs"][0], resume=bool(spec.get("resume")))
     except (ConfigError, FileExistsError) as e:
-        sys.exit(str(e))
+        raise SystemExit(str(e)) from None
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="python -m training", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--spec", required=True, help="job spec written by run.sh (normally run via runner/run.py)")
+    args = p.parse_args(argv)
+    sys.exit(run_job(json.load(open(args.spec))))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 {
   "description": "No-model pipeline check with the random policy (2 runs -> 1 job); run with --local on any node (seconds, no GPU).",
+  "task": "evaluation",
   "seed": 0,
   "model": {
     "backend": "random"

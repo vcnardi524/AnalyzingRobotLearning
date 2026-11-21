@@ -1,23 +1,22 @@
 """GRPO settings and their defaults, defined once (same pattern as runner/config.py).
 
-Standard library only (train.sh validates configs on the login node with ``python3 -I``). A GRPO
-config file:
+Standard library only (slurms/resolve.py validates experiments on the login node with ``python3 -I``).
+A training experiment is an experiments/<name>.json with "task": "training":
 
-    {"description": "...", "notes": "...", "seed": 0,
+    {"description": "...", "notes": "...", "task": "training", "seed": 0,
      "model": {...ModelConfig...}, "env": {...EnvConfig...},
-     "grpo":  {...GRPOConfig...},  "slurm": {...SlurmConfig...}}
+     "grpo":  {...GRPOConfig...},  "slurm": {...SlurmConfig...},
+     "runs": [{"name": "distance", "grpo": {"shaping": "distance"}}, ...]}
 
-Launch with ./train.sh <config name> (configs/grpo/<name>.json). See docs/grpo_plan.md.
+Every run is its own Slurm job (one GPU). A run may override "seed", "model", "env", "grpo" and "slurm".
+Launch with ./run.sh <name>; see docs/grpo_plan.md.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from pathlib import Path
 
-from runner.config import (FULL_OBS_FORMATS, ConfigError, EnvConfig, ModelConfig, SlurmConfig, _check_choices,
-                           _opt, from_dict, parse_seeds)
+from runner.config import FULL_OBS_FORMATS, ConfigError, EnvConfig, ModelConfig, SlurmConfig, _check_choices, _opt, parse_seeds
 
 REWARD_SOURCES = ("env", "success", "shaped")
 SHAPINGS = ("none", "distance", "semantic")  # implemented in training/rewards.py
@@ -49,15 +48,17 @@ class GRPOConfig:
                                  "reward), success (1/0) or shaped (env + shaping)", kind=str,
                        choices=REWARD_SOURCES)
     advantage_mode: str = _opt("gigpo", "episode: one advantage per episode (GRPO); gigpo: + step-level "
-                                        "advantage among identical states (needs full_grid + history none)",
+                                        "advantage among identical states (needs a full observation format)",
                                kind=str, choices=ADVANTAGE_MODES)
     step_gamma: float = _opt(0.95, "gigpo: discount for step-level returns-to-go", kind=float)
     step_weight: float = _opt(1.0, "gigpo: weight of the step-level advantage", kind=float)
     advantage_scale: str = _opt("group_std", "group_std: (r - mean)/std (GRPO); none: r - mean "
                                              "(Dr. GRPO)", kind=str, choices=ADVANTAGE_SCALES)
     drop_zero_advantage: bool = _opt(True, "skip samples whose advantage is exactly 0", kind=bool)
-    invalid_attempts: str = _opt("episode_advantage", "invalid (unparseable) attempts: train on them "
-                                 "with the step's advantage, or drop them", kind=str,
+    invalid_attempts: str = _opt("drop", "invalid (unparseable) attempts: drop them (default), or train on "
+                                 "them with the step's advantage (episode_advantage; runs before 2026-11-20 "
+                                 "used this, and it also REINFORCES malformed outputs in successful episodes, "
+                                 "since a retry costs no env step)", kind=str,
                                  choices=INVALID_ATTEMPT_POLICIES)
 
     # ---------------------------------------------------------------- what gets trained
@@ -100,7 +101,7 @@ class GRPOConfig:
                                          "with no trainable sample (every advantage 0, e.g. a collapsed policy) "
                                          "instead of burning GPU time; 0 = never", kind=int)
     time_budget_h: float = _opt(0.0, "stop cleanly (resumable) once the next iteration would not fit; "
-                                     "0 = no limit. train.sh sets it from slurm.time", kind=float)
+                                     "0 = no limit. run.sh sets it from slurm.time minus TIME_MARGIN_H", kind=float)
 
     def validate(self, where: str) -> None:
         _check_choices(self, where)
@@ -135,30 +136,34 @@ class GRPOConfig:
         return {i for i in parse_seeds(self.checkpoint_schedule) if i <= self.iterations} | {0, self.iterations}
 
 
-TOP = {"description", "notes", "seed", "model", "env", "grpo", "slurm"}
+TIME_MARGIN_H = 0.5  # stop this long before the Slurm limit, so checkpoints are written before a kill
 
 
-def load(path: str | Path) -> tuple[ModelConfig, EnvConfig, GRPOConfig, SlurmConfig, int, dict]:
-    """Read and validate a GRPO config. Returns (model, env, grpo, slurm, seed, raw dict)."""
-    try:
-        raw = json.loads(Path(path).read_text())
-    except (OSError, json.JSONDecodeError) as e:
-        raise ConfigError(f"{path}: {e}") from None
-    if not isinstance(raw, dict):
-        raise ConfigError(f"{path}: top level must be an object")
-    if set(raw) - TOP:
-        raise ConfigError(f"{path}: unknown top-level key(s) {sorted(set(raw) - TOP)} (allowed: {sorted(TOP)})")
-    if not isinstance(raw.get("seed"), int):
-        raise ConfigError(f'{path}: "seed" (int) is required')
-    model = from_dict(ModelConfig, raw.get("model"), f"{path}: model")
+def check_run(model: ModelConfig, env: EnvConfig, grpo: GRPOConfig, where: str) -> None:
+    """Cross-section rules for one training run (each section is already valid on its own)."""
     if model.backend != "vllm":
-        raise ConfigError(f"{path}: model.backend must be vllm for training rollouts")
-    env = from_dict(EnvConfig, raw.get("env"), f"{path}: env")
-    grpo = from_dict(GRPOConfig, raw.get("grpo"), f"{path}: grpo")
-    slurm = from_dict(SlurmConfig, raw.get("slurm"), f"{path}: slurm")
-    if grpo.advantage_mode == "gigpo" and (env.obs_format not in FULL_OBS_FORMATS or env.history_format != "none"):
-        raise ConfigError(f"{path}: advantage_mode gigpo needs a full observation format {FULL_OBS_FORMATS} and "
-                          f"history_format none (identical states must give identical prompts)")
-    if grpo.shaping != "none" and env.obs_format not in FULL_OBS_FORMATS:
-        raise ConfigError(f"{path}: reward shaping is only implemented for full observation {FULL_OBS_FORMATS}")
-    return model, env, grpo, slurm, raw["seed"], raw
+        raise ConfigError(f"{where}: model.backend must be vllm for training rollouts")
+    # GiGPO groups steps by their observation text (training/advantages.py). With a full view that text IS the
+    # environment state, so steps from the same state are comparable even when their prompts carry different
+    # histories (e.g. history_format "actions"). A partial view is not the state: two identical 7x7 views can be
+    # different rooms, so the step-level comparison would be wrong.
+    if grpo.advantage_mode == "gigpo" and env.obs_format not in FULL_OBS_FORMATS:
+        raise ConfigError(f"{where}: advantage_mode gigpo needs a full observation format {FULL_OBS_FORMATS} "
+                          f"(steps are grouped by observation, which must be the whole state); use 'episode'")
+    # Shaping (training/rewards.py) is computed from the true env state, never from the observation, so it
+    # works with partial views too; with a partial view the policy just can't always see what it is rewarded for.
+
+
+def check_slurm(slurm: SlurmConfig, where: str) -> None:
+    """Resources for one training job: one GPU, and long enough for the stop margin."""
+    if slurm.gpus != 1:
+        raise ConfigError(f"{where}: slurm.gpus must be 1 (training uses one GPU)")
+    if time_budget_h(slurm) <= 0:
+        raise ConfigError(f"{where}: slurm.time must be longer than {TIME_MARGIN_H} h (the stop margin)")
+
+
+def time_budget_h(slurm: SlurmConfig) -> float:
+    """Hours the training loop may use: the Slurm limit minus the margin (it then stops resumably)."""
+    from runner.config import time_to_hours
+
+    return time_to_hours(slurm.time) - TIME_MARGIN_H

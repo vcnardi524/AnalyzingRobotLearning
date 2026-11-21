@@ -1,6 +1,7 @@
 {
   "description": "PILOT v2 (text obs): 6 full-size iterations of the distance run: does training improve instead of collapsing?",
   "notes": "Same per-iteration size as the real runs (8 seeds x K=8), only 2 iterations and a 10-seed eval. Its per-iteration time sets slurm.time / iterations for the real runs. Uses obs_format full_text: zero-shot 7B gets 0% with the full_grid map (stuck walking into walls) but 75% sampled / 20% greedy with the text list (2026-11-18 check).",
+  "task": "training",
   "seed": 0,
   "model": {
     "id": "Qwen/Qwen2.5-7B-Instruct",
@@ -42,11 +43,17 @@
     "shaping_coef": 0.5
   },
   "slurm": {
+    "cluster": "styx",
     "partition": "styx",
     "gpus": 1,
     "gpu_type": "h200-3g.71gb",
     "cpus": 8,
     "mem": null,
     "time": "1:30:00"
-  }
+  },
+  "runs": [
+    {
+      "name": "pilot"
+    }
+  ]
 }

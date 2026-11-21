@@ -51,16 +51,18 @@ The v2 concepts were added because `front_match` turned out to be trivially deco
 
 ### 1.5 Running it
 ```bash
-./probe.sh <tag>                                   # extract + probe + CKA -> results/probing/<tag>/ (~15 min, 3g.71gb)
-./probe.sh --reprobe results/probing/<tag>         # re-probe saved hidden states: v2 concepts + bootstrap (1g.35gb)
+./run.sh probing --only initial        # mode probe: extract + probe + CKA -> results/probing/initial/ (~15 min, 3g.71gb)
+./run.sh probing_v2 --only initial     # mode reprobe: v2 concepts + bootstrap on saved hidden states (1g.35gb)
+./run.sh probing_v2 --only seed_compare  # mode seed_compare: CKA across training seeds (CPU)
 ```
-- Outputs go to `results/probing/<tag>/` and are not in git:
+- These are analysis experiments (`experiments/probing.json`, `experiments/probing_v2.json`; settings in `analysis/config.py`). Until 2026-11-20 they ran through `./probe.sh`, which wrote the reprobe and seed-compare results into the probe directories (`results/probing/<tag>/results_v2.json`, `results/probing/seed_compare.json`); each now gets its own run directory under `results/probing_v2/`.
+- Probe outputs go to `results/probing/<run>/` and are not in git:
   - `states.jsonl`;
   - `hidden/<model>.npy`: (2445, 29, 3584) float16, about 0.5 GB each;
   - `results.json` and `results_v2.json`;
   - figures.
 - The saved hidden states let new probes run without loading any model.
-- `probe.sh` has the same safety checks as `train.sh`.
+- Analysis jobs go through `run.sh` with the same safety checks as every other job.
 - Tests: `tests/test_probing.py` checks that:
   - labels match the true env state;
   - probes recover a planted signal and score near 0 on noise;
@@ -109,7 +111,7 @@ Figures: `probes_by_layer_iter80.png`, `probes_by_layer_iter12.png`, `probes_ove
 
 ## 3. Results: v2 (harder semantic probes + significance)
 
-`results/probing/initial/results_v2.json`, from `./probe.sh --reprobe results/probing/initial` (3.5 minutes on a 1g.35gb slice).
+`results/probing/initial/results_v2.json`, from the old `./probe.sh --reprobe results/probing/initial`, now `./run.sh probing_v2 --only initial` (3.5 minutes on a 1g.35gb slice).
 
 ### 3.1 The harder semantic concepts, averaged over layers 19–28
 | Concept (n_test, trivial baseline) | base | distance 4 → 12 → 32 → 80 | semantic 4 → 12 → 32 → 80 |
@@ -159,7 +161,7 @@ Figures: `probes_v2_by_layer.png` (curves for all 9 concepts), `probes_v2_differ
 ## 4. Replication with a second training seed (`results/probing/seed1`)
 
 **Setup.**
-- Seed-1 replicates of both runs (`configs/grpo/pickupdist_7b_{distance,semantic}_seed1.json`) are identical to seed 0 except the seed, which changes the training rooms, the sampling, and the LoRA initialization.
+- Seed-1 replicates of both runs (`distance_seed1` and `semantic_seed1` in `experiments/pickupdist_7b_grpo.json`) are identical to seed 0 except the seed, which changes the training rooms, the sampling, and the LoRA initialization.
 - **Training:**
   - distance_seed1 finished 80 iterations, plateauing at **72%** greedy success (seed 0: 86%).
   - semantic_seed1 reached **88%** at iteration 64, then stopped itself at iteration 67: it was saturated, and every group had identical returns for 3 iterations in a row.

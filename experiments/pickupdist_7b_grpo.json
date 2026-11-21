@@ -1,0 +1,86 @@
+{
+  "description": "GRPO (GiGPO) LoRA r64 on Qwen2.5-7B, fully observed PickupDist (text obs): DISTANCE vs SEMANTIC dense reward, 2 seeds each",
+  "notes": "The runs are identical except for the dense reward (and the seed for the replicates), so representation differences between distance and semantic are attributable to the reward. distance: potential-based shaping on BFS action-distance to facing the target; coef 0.5 puts its total (+0.5 on success) on the same scale as the semantic shaping. semantic: event rewards for facing objects that match the mission's colour/type, penalties for picking up wrong ones (training/rewards.py). kl_coef 0 so nothing anchors the representations to the pretrained model. obs_format full_text: zero-shot 7B gets 0% with the full_grid map but 75% sampled / 20% greedy with the text list (2026-11-18 check). Seed 1 changes the training env seeds, the sampling seeds and the LoRA initialisation. The four models analysed in docs/probing.md were trained (with train.sh, into results/grpo/pickupdist_7b_<run>) before invalid_attempts defaulted to drop; their config.json records invalid_attempts=episode_advantage, so a rerun of this experiment is not an exact replicate of them.",
+  "task": "training",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "backend": "vllm",
+    "dtype": "bfloat16",
+    "max_model_len": 2048
+  },
+  "env": {
+    "id": "BabyAI-PickupDist-v0",
+    "obs_format": "full_text",
+    "history_format": "none",
+    "max_steps": 49,
+    "allowed_actions": [
+      "TURN_LEFT",
+      "TURN_RIGHT",
+      "MOVE_FORWARD",
+      "PICKUP",
+      "DROP"
+    ]
+  },
+  "grpo": {
+    "iterations": 80,
+    "seeds_per_iteration": 8,
+    "k": 8,
+    "reasoning": false,
+    "reward": "shaped",
+    "advantage_mode": "gigpo",
+    "step_gamma": 0.95,
+    "step_weight": 1.0,
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "learning_rate": 2e-05,
+    "kl_coef": 0.0,
+    "minibatch_size": 128,
+    "micro_batch_size": 8,
+    "eval_seeds": "0-49",
+    "checkpoint_schedule": "0,1,2,4,8,12,16,24,32,48,64,80"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 1,
+    "gpu_type": "h200-3g.71gb",
+    "cpus": 8,
+    "mem": null,
+    "time": "8:00:00"
+  },
+  "runs": [
+    {
+      "name": "distance",
+      "grpo": {
+        "shaping": "distance",
+        "shaping_coef": 0.5
+      }
+    },
+    {
+      "name": "semantic",
+      "grpo": {
+        "shaping": "semantic",
+        "shaping_coef": 1.0
+      }
+    },
+    {
+      "name": "distance_seed1",
+      "seed": 1,
+      "grpo": {
+        "shaping": "distance",
+        "shaping_coef": 0.5
+      },
+      "notes": "seed-1 replicate of distance"
+    },
+    {
+      "name": "semantic_seed1",
+      "seed": 1,
+      "grpo": {
+        "shaping": "semantic",
+        "shaping_coef": 1.0
+      },
+      "notes": "seed-1 replicate of semantic"
+    }
+  ]
+}

@@ -24,8 +24,8 @@ eval         every 10 iterations: greedy on seeds 0-19 (the baseline_v1 protocol
 | `training/loss.py` | left-padded collate, per-token logprobs (only last C+1 logits), GRPO loss |
 | `training/learner.py` | HF model + LoRA, fp16 autocast + GradScaler, old-logprob recompute, update, checkpoints |
 | `training/rollouts.py` | `collect` / `evaluate` reuse `run_group`; `LoRAVLLMPolicy` (stub) |
-| `training/train.py` | the loop + output layout |
-| `configs/grpo/grpo_v0.json` | first config |
+| `training/__main__.py` | the loop + output layout (was `training/train.py`) |
+| `experiments/pickupdist_7b_grpo.json` | the training experiment (was `configs/grpo/`) |
 
 ## Design decisions (and why)
 
@@ -42,7 +42,7 @@ eval         every 10 iterations: greedy on seeds 0-19 (the baseline_v1 protocol
    - vLLM can load each new adapter without a restart.
 8. **Weight sync through adapters on disk.** After each update the learner saves its adapter, and vLLM generates with a new `LoRARequest`. Pushing raw tensors into vLLM's worker processes is version-specific and fragile.
 9. **Only the last C+1 logits are computed.** Sequences are left-padded so completions end together, and the forward pass uses `logits_to_keep`. Full logits for a 4k-token prompt would be about 2.4 GB per sample.
-10. **Invalid outputs are trained on by default,** with the episode's advantage, so failed episodes also push down malformed JSON. Set `invalid_attempts: "drop"` to train only on outputs that parsed.
+10. **Invalid outputs are dropped by default** (`invalid_attempts: "drop"`, since 2026-11-20): only outputs that parsed are trained on, including the valid retry after a malformed one. The old default, `"episode_advantage"`, trained malformed outputs with the episode's advantage. That pushes them down in failed episodes but **up** in successful ones, because a retry doesn't step the env, so the mistake costs no return. The four seed-0/seed-1 models were trained with `"episode_advantage"` (their `config.json` records it).
 
 ## Open questions for the team
 

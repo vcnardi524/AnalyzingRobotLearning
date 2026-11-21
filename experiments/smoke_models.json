@@ -1,6 +1,7 @@
 {
   "description": "Smoke test across Qwen2.5-Instruct sizes (1.5B / 3B / 7B, fp16, one V100 each): greedy act + CoT episode and a K=4 sampled group on seed 0",
   "notes": "Same three runs as configs/smoke.json, repeated per model size; only model.id changes. Prompt v2 / encoder v2 (north-up grid). Single seed, so this is a sanity check of scale, not a measurement; use baseline_v1-style seeds 0-19 for that.",
+  "task": "evaluation",
   "seed": 0,
   "env": {
     "id": "BabyAI-GoToRedBallNoDists-v0",

@@ -35,7 +35,7 @@ class StepSample:
 
 
 def build_samples(trajectories: list[dict], advantages: list,
-                  invalid_attempts: str = "episode_advantage",
+                  invalid_attempts: str = "drop",
                   drop_zero_advantage: bool = True) -> list[StepSample]:
     """One sample per recorded model call (attempt).
 
@@ -43,9 +43,12 @@ def build_samples(trajectories: list[dict], advantages: list,
     or a list with one float per recorded step (GiGPO). Retries of a step share that step's value.
 
     invalid_attempts:
-      "episode_advantage"  train on unparseable outputs too, with the episode's advantage, so a failed
-                           episode also pushes down its malformed outputs.
-      "drop"               only train on attempts that parsed.
+      "drop"               (default) only train on attempts that parsed. The valid retry that follows
+                           an invalid output is still trained on.
+      "episode_advantage"  train on unparseable outputs too, with the step's advantage. A failed episode
+                           then pushes its malformed outputs down, but a SUCCESSFUL one pushes them up:
+                           a retry does not step the env, so an episode with a malformed output gets the
+                           same return as the same episode without it.
     """
     if len(trajectories) != len(advantages):
         raise ValueError("one advantage per trajectory")

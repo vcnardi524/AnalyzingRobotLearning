@@ -223,49 +223,88 @@ def test_shaping_is_logged_in_trajectories():
     json.dumps(trajs)  # still serialisable
 
 
-# ---------------------------------------------------------------- launcher safety checks
-def _resolve(cfg, tmp_path, ok=True):
+# ---------------------------------------------------------------- launcher safety checks (slurms/resolve.py)
+GRPO_EXP = ROOT / "experiments" / "pickupdist_7b_grpo.json"
+
+
+def _resolve(cfg, tmp_path, *args, ok=True):
     p = tmp_path / "c.json"
     p.write_text(json.dumps(cfg))
-    r = subprocess.run(["python3", "-I", str(ROOT / "slurms" / "resolve_train.py"), str(p)], capture_output=True, text=True)
+    r = subprocess.run(["python3", "-I", str(ROOT / "slurms" / "resolve.py"), str(p), *(args or ("--jobs",))],
+                       capture_output=True, text=True)
     assert (r.returncode == 0) == ok, r.stderr
     return r.stdout if ok else r.stderr
 
 
 def _base_cfg():
-    return json.loads((ROOT / "configs" / "grpo" / "pickupdist_7b_distance.json").read_text())
+    return json.loads(GRPO_EXP.read_text())
 
 
 def test_real_configs_resolve():
-    for name in ("pickupdist_7b_distance", "pickupdist_7b_semantic", "pickupdist_7b_pilot"):
-        r = subprocess.run(["python3", "-I", str(ROOT / "slurms" / "resolve_train.py"),
-                            str(ROOT / "configs" / "grpo" / f"{name}.json")], capture_output=True, text=True)
-        assert r.returncode == 0, r.stderr
-        assert "GPU_TYPE=h200-3g.71gb" in r.stdout and "MIN_GPU_GB=63" in r.stdout
+    for exp in (GRPO_EXP, ROOT / "experiments" / "pickupdist_7b_grpo_pilot.json"):
+        cfg = json.loads(exp.read_text())
+        for j in range(len(cfg["runs"])):
+            r = subprocess.run(["python3", "-I", str(ROOT / "slurms" / "resolve.py"), str(exp), "--job", str(j)],
+                               capture_output=True, text=True)
+            assert r.returncode == 0, r.stderr
+            assert "GPU_TYPE=h200-3g.71gb" in r.stdout and "MIN_GPU_GB=63" in r.stdout and "CLUSTER=styx" in r.stdout
 
 
 @pytest.mark.parametrize("change,needle", [
-    ({"mem": "48G"}, "slurm.mem must be null"),
+    ({"mem": "48G"}, "mem must be null"),
     ({"gpu_type": None}, "gpu_type must name"),
     ({"gpus": 2}, "gpus must be 1"),
     ({"time": "0:10:00"}, "slurm.time must be longer"),
+    ({"partition": "gpu"}, "is not on styx"),
 ])
-def test_resolve_train_refuses_unsafe_slurm(tmp_path, change, needle):
+def test_resolve_refuses_unsafe_training_slurm(tmp_path, change, needle):
     cfg = _base_cfg()
     cfg["slurm"].update(change)
     assert needle in _resolve(cfg, tmp_path, ok=False)
 
 
-def test_resolve_train_time_budget(tmp_path):
+def test_training_time_budget_in_spec(tmp_path):
     cfg = _base_cfg()
     cfg["slurm"]["time"] = "1-02:00:00"
-    assert "TIME_BUDGET_H=25.50" in _resolve(cfg, tmp_path)
+    spec = json.loads(_resolve(cfg, tmp_path, "--job-spec", "0", str(tmp_path / "results")))
+    assert spec["task"] == "training" and spec["runs"][0]["time_budget_h"] == 25.5
 
 
-def test_gigpo_requires_full_obs_no_history(tmp_path):
+def test_gigpo_needs_full_obs_but_allows_history(tmp_path):
     cfg = _base_cfg()
-    cfg["env"]["history_format"] = "pairs"
-    assert "gigpo needs" in _resolve(cfg, tmp_path, ok=False)
+    cfg["env"]["obs_format"] = "text"  # a partial view is not the state: GiGPO's grouping would be wrong
+    assert "gigpo needs a full observation" in _resolve(cfg, tmp_path, ok=False)
+    cfg = _base_cfg()
+    cfg["env"]["history_format"] = "actions"  # full view + action history: steps are grouped by the state alone
+    _resolve(cfg, tmp_path)
+
+
+def test_small_model_experiments_resolve_on_pod(tmp_path):
+    for tag in ("1p5b", "3b"):
+        path = ROOT / "experiments" / f"pickupdist_{tag}_grpo.json"
+        cfg = json.loads(path.read_text())
+        runs = [json.loads(_resolve(cfg, tmp_path, "--job-spec", str(j), str(tmp_path / "r")))["runs"][0]
+                for j in range(len(cfg["runs"]))]
+        assert len(runs) == 9 and sorted({r["seed"] for r in runs}) == [0, 1, 2]
+        full = [r for r in runs if r["name"].startswith("full_")]
+        partial = [r for r in runs if r["name"].startswith("partial_")]
+        assert {r["grpo"]["shaping"] for r in full} == {"distance", "semantic"} and len(full) == 6
+        assert all(r["env"]["obs_format"] == "full_text" and r["env"]["history_format"] == "none"
+                   and r["grpo"]["advantage_mode"] == "gigpo" for r in full)
+        assert all(r["env"]["obs_format"] == "text" and r["env"]["history_format"] == "pairs"
+                   and r["env"]["history_len"] is None and r["grpo"]["advantage_mode"] == "episode"
+                   and r["grpo"]["shaping"] == "distance" for r in partial) and len(partial) == 3
+        assert all(r["model"]["dtype"] == "float16" for r in runs)
+        assert "CLUSTER=pod" in _resolve(cfg, tmp_path, "--job", "0")
+
+
+def test_shaping_works_with_partial_view():
+    pol = ScriptedPolicy(lambda req: '{"action": "MOVE_FORWARD"}')
+    cfg = EpisodeConfig(max_steps=6, allowed_actions=("TURN_LEFT", "TURN_RIGHT", "MOVE_FORWARD", "PICKUP"),
+                        obs_format="text", history_format="pairs")
+    trajs = run_groups(lambda: ShapedEnv(ENV, "distance", 0.5, full_obs=False), pol, [(0, "g", 0)], k=1, cfg=cfg)
+    assert all("shaping" in s["info"] for s in trajs[0]["steps"])
+    assert "You are at column" not in trajs[0]["steps"][0]["obs_text"]  # the policy only sees the partial view
 
 
 # ---------------------------------------------------------------- full_text observation

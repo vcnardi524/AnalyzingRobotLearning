@@ -1,6 +1,7 @@
 {
-  "description": "Zero-shot Qwen2.5-7B on fully observed PickupDist (no history): greedy on the GRPO eval seeds + K=8 sampled groups",
-  "notes": "Short reference run before GRPO. act_greedy = the iteration-0 eval protocol of configs/grpo/pickupdist_7b_*; groups_k8 uses training-pool seeds and checks that groups have mixed outcomes (GRPO signal). Runs on the small 1g.35gb MIG slice to leave the 71 GB slices free.",
+  "description": "Zero-shot Qwen2.5-7B on fully observed PickupDist with the TEXT observation (full_text, no history): greedy eval seeds + K=8 groups",
+  "notes": "Same as pickupdist_7b_baseline (full_grid: 0% success, 94% of steps bumping into walls) but with obs_format full_text, the format the GRPO runs now use. act_greedy = their iteration-0 eval protocol.",
+  "task": "evaluation",
   "seed": 0,
   "model": {
     "id": "Qwen/Qwen2.5-7B-Instruct",
@@ -11,7 +12,7 @@
   },
   "env": {
     "id": "BabyAI-PickupDist-v0",
-    "obs_format": "full_grid",
+    "obs_format": "full_text",
     "history_format": "none",
     "max_steps": 49,
     "allowed_actions": [
@@ -23,6 +24,7 @@
     ]
   },
   "slurm": {
+    "cluster": "styx",
     "partition": "styx",
     "gpus": 1,
     "gpu_type": "h200-1g.35gb",

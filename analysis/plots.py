@@ -1,4 +1,4 @@
-"""Figures from analysis/run.py's results.json (matplotlib, no display needed)."""
+"""Figures from a probe run's results.json (analysis/__main__.py) (matplotlib, no display needed)."""
 
 from __future__ import annotations
 
