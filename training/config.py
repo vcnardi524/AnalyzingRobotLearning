@@ -99,6 +99,14 @@ class GRPOConfig:
     max_no_signal_iterations: int = _opt(3, "stop the run (exit 4) after this many CONSECUTIVE iterations "
                                          "with no trainable sample (every advantage 0, e.g. a collapsed policy) "
                                          "instead of burning GPU time; 0 = never", kind=int)
+    # ---------------------------------------------------------------- branching / controlled replicates
+    init_from: str | None = _opt(None, "start from this checkpoint dir (adapter + optimizer state if present) instead "
+                                       "of the base model: the branching design forks several runs from one warm-up",
+                                 kind="opt_str")
+    init_iteration: int = _opt(0, "iteration number of init_from; training continues at init_iteration + 1 so the "
+                                  "training rooms continue the same schedule", kind=int)
+    sampling_seed_offset: int = _opt(0, "changes ONLY the rollout sampling seeds (not the training rooms, not the init): "
+                                        "isolates sampling noise", kind=int)
     time_budget_h: float = _opt(0.0, "stop cleanly (resumable) once the next iteration would not fit; "
                                      "0 = no limit. train.sh sets it from slurm.time", kind=float)
 
@@ -127,6 +135,8 @@ class GRPOConfig:
             raise ConfigError(f"{where}: eval_seeds overlap the training seed pool")
         if not 0 < self.vllm_gpu_memory_utilization < 1:
             raise ConfigError(f"{where}: vllm_gpu_memory_utilization must be in (0, 1)")
+        if (self.init_from is None) != (self.init_iteration == 0) or self.init_iteration >= self.iterations:
+            raise ConfigError(f"{where}: init_from and init_iteration go together, and init_iteration < iterations")
         if self.shaping != "none" and self.reward != "shaped" and self.advantage_mode == "episode":
             raise ConfigError(f"{where}: shaping {self.shaping!r} has no effect with reward={self.reward!r} "
                               f"and advantage_mode='episode'")

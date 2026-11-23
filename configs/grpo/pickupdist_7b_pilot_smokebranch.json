@@ -1,0 +1,56 @@
+{
+  "description": "SMOKE: branch from the smoke warm-up (semantic, sampling offset 1)",
+  "notes": "Branching design: same warm-up, same training rooms and LoRA state as the other branches of family 0; differs only in the reward (semantic) and the rollout sampling seed (offset 1). Runs to iteration 40 without early stopping so every branch has the same checkpoints.",
+  "seed": 10,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "backend": "vllm",
+    "dtype": "bfloat16",
+    "max_model_len": 2048
+  },
+  "env": {
+    "id": "BabyAI-PickupDist-v0",
+    "obs_format": "full_text",
+    "history_format": "none",
+    "max_steps": 49,
+    "allowed_actions": [
+      "TURN_LEFT",
+      "TURN_RIGHT",
+      "MOVE_FORWARD",
+      "PICKUP",
+      "DROP"
+    ]
+  },
+  "grpo": {
+    "iterations": 2,
+    "seeds_per_iteration": 2,
+    "k": 2,
+    "reasoning": false,
+    "reward": "shaped",
+    "advantage_mode": "gigpo",
+    "step_gamma": 0.95,
+    "step_weight": 1.0,
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "learning_rate": 2e-05,
+    "kl_coef": 0.0,
+    "minibatch_size": 128,
+    "micro_batch_size": 8,
+    "eval_seeds": "0-3",
+    "checkpoint_schedule": "1,2",
+    "shaping": "semantic",
+    "shaping_coef": 1.0,
+    "max_no_signal_iterations": 0,
+    "sampling_seed_offset": 1,
+    "init_from": "results/grpo/pickupdist_7b_pilot_smokewarm/checkpoints/latest",
+    "init_iteration": 1
+  },
+  "slurm": {
+    "partition": "styx",
+    "gpus": 1,
+    "gpu_type": "h200-3g.71gb",
+    "cpus": 8,
+    "mem": null,
+    "time": "0:45:00"
+  }
+}

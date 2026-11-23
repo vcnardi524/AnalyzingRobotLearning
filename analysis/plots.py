@@ -156,3 +156,128 @@ def reprobe_plots(results_path: str) -> list[str]:
     fig.savefig(p2, dpi=130)
     plt.close(fig)
     return [p1, p2]
+
+
+def update_subspace_plots(results_path: str) -> list[str]:
+    """Experiment 1 figures: per-layer update statistics, the run x run overlap matrix, update content."""
+    import numpy as np
+
+    res = json.load(open(results_path))
+    out = os.path.dirname(results_path)
+    layers = sorted(int(k) for k in res["layers"])
+    names = list(res["runs"])
+    L = lambda key: [np.mean(list(res["layers"][str(la)][key].values())) for la in layers]  # noqa: E731
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.2))
+    axes[0].plot(layers, L("size"), color="#2a78d6", lw=2)
+    axes[0].set_title("update size ||H_run − H_base|| / spread of H_base")
+    for key, col, lab in (("own_topk", "#8c8b86", "own top-k (upper bound)"), ("shared_loo", "#1baf7a", "shared by the OTHER runs"),
+                          ("random", "#cccccc", "random k-dim subspace")):
+        axes[1].plot(layers, L(key), color=col, lw=2, label=lab)
+    axes[1].set_title(f"fraction of a run's update variance in a {res['k']}-dim subspace")
+    axes[1].legend(fontsize=8)
+    w = [res["layers"][str(la)]["group_test"]["within"] for la in layers]
+    b = [res["layers"][str(la)]["group_test"]["between"] for la in layers]
+    axes[2].plot(layers, w, color="#2a78d6", lw=2, label="same reward")
+    axes[2].plot(layers, b, color="#eb6834", lw=2, ls="--", label="different reward")
+    axes[2].axhline(res["chance_overlap"], color="k", lw=0.8, ls=":", label="chance")
+    axes[2].set_title(f"subspace overlap between runs (top-{res['k']} directions)")
+    axes[2].legend(fontsize=8)
+    for ax in axes:
+        ax.set_xlabel("layer")
+        ax.grid(alpha=0.3)
+    fig.tight_layout()
+    p1 = os.path.join(out, "update_by_layer.png")
+    fig.savefig(p1, dpi=130)
+    plt.close(fig)
+
+    show = max(la for la in layers if la <= 24)
+    M = np.array(res["layers"][str(show)]["overlap"])
+    order = sorted(range(len(names)), key=lambda i: (res["runs"][names[i]]["reward"], names[i]))
+    fig, ax = plt.subplots(figsize=(1 + 0.6 * len(names), 0.6 * len(names) + 0.8))
+    im = ax.imshow(M[np.ix_(order, order)], vmin=0, vmax=1, cmap="Blues")
+    ax.set_xticks(range(len(names)), [names[i] for i in order], rotation=60, ha="right", fontsize=8)
+    ax.set_yticks(range(len(names)), [names[i] for i in order], fontsize=8)
+    for i in range(len(names)):
+        for j in range(len(names)):
+            ax.text(j, i, f"{M[order[i], order[j]]:.2f}", ha="center", va="center", fontsize=7,
+                    color="white" if M[order[i], order[j]] > 0.6 else "black")
+    ax.set_title(f"update-subspace overlap, layer {show}", fontsize=10)
+    fig.colorbar(im, ax=ax, fraction=0.04)
+    fig.tight_layout()
+    p2 = os.path.join(out, "update_overlap_matrix.png")
+    fig.savefig(p2, dpi=130)
+    plt.close(fig)
+
+    paths = [p1, p2]
+    for layer, content in res.get("content", {}).items():
+        concepts = list(next(iter(content.values())))
+        fig, ax = plt.subplots(figsize=(13, 4))
+        feats = [f for f in (("hidden", "#8c8b86", "full hidden state"), ("update", "#2a78d6", "update (H_run − H_base)"),
+                             ("update_shared", "#1baf7a", f"update in shared {res['k']}-dim subspace"),
+                             ("base_topk", "#eda100", f"control: base's own top-{res['k']} directions"),
+                             ("update_random_k", "#cccccc", f"control: random {res['k']}-dim projection of update"))
+                 if f[0] in next(iter(next(iter(content.values())).values()))]
+        bw = 0.8 / len(feats)
+        for f_i, (f, col, lab) in enumerate(feats):
+            vals = [[content[n][c][f] for n in content] for c in concepts]
+            x = np.arange(len(concepts)) + (f_i - (len(feats) - 1) / 2) * bw
+            ax.bar(x, [np.mean(v) for v in vals], bw * 0.92, color=col, label=lab, zorder=3)
+            for xi, v in zip(x, vals):
+                ax.plot([xi] * len(v), v, "o", color="black", ms=2.5, zorder=4)
+        ax.set_xticks(range(len(concepts)), concepts, rotation=20)
+        ax.set_ylabel("probe test score (dots = runs)")
+        ax.set_title(f"What the RL update encodes (layer {layer})")
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.3, axis="y")
+        fig.tight_layout()
+        p = os.path.join(out, f"update_content_layer{layer}.png")
+        fig.savefig(p, dpi=130)
+        plt.close(fig)
+        paths.append(p)
+    return paths
+
+
+def perturb_plots(results_path: str) -> list[str]:
+    """Experiment 5 figures: representation sensitivity by layer per edit; action-change rates per model."""
+    import numpy as np
+
+    res = json.load(open(results_path))
+    out = os.path.dirname(results_path)
+    kinds = list(res["kinds"])[1:]
+    models = res["models"]
+    col = lambda n: COLORS["base"] if n == "base" else COLORS[n.split("_")[0]]  # noqa: E731
+    fig, axes = plt.subplots(1, len(kinds), figsize=(4.2 * len(kinds), 3.8), sharey=True)
+    for ax, kd in zip(axes, kinds):
+        for n, m in models.items():
+            ax.plot(m["kinds"][kd]["sensitivity"], color=col(n), lw=1.5 if n != "base" else 2,
+                    ls="--" if n == "base" else "-", alpha=0.85, label=n)
+        ax.set_title(kd, fontsize=10)
+        ax.set_xlabel("layer")
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("||h(edit) − h(orig)|| / random-pair distance")
+    axes[0].legend(fontsize=7)
+    fig.suptitle("Representation sensitivity to controlled edits (blue = distance runs, orange = semantic runs)")
+    fig.tight_layout()
+    p1 = os.path.join(out, "perturb_sensitivity.png")
+    fig.savefig(p1, dpi=130)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(12, 4))
+    names = list(models)
+    w = 0.8 / len(names)
+    for i, n in enumerate(names):
+        vals = [models[n]["kinds"][kd]["action_change"] for kd in kinds]
+        ax.bar(np.arange(len(kinds)) + (i - len(names) / 2 + 0.5) * w, vals, w * 0.92, color=col(n), label=n, zorder=3)
+    for j, kd in enumerate(kinds):
+        f = models["base"]["kinds"][kd]["frac_optimal_changed"]
+        ax.plot([j - 0.42, j + 0.42], [f, f], color="k", lw=1.2, ls=":", zorder=4)
+    ax.set_xticks(range(len(kinds)), kinds)
+    ax.set_ylabel("greedy action changes after the edit")
+    ax.set_title("Policy sensitivity (dotted = how often the OPTIMAL action changes)")
+    ax.legend(fontsize=7, ncol=2)
+    ax.grid(alpha=0.3, axis="y")
+    fig.tight_layout()
+    p2 = os.path.join(out, "perturb_actions.png")
+    fig.savefig(p2, dpi=130)
+    plt.close(fig)
+    return [p1, p2]

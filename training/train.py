@@ -92,7 +92,7 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
                        "grpo": asdict(grpo), "seed": seed, "prompt_version": PROMPT_VERSION,
                        "encoder_version": ENCODER_VERSION, "versions": package_versions(), "git": git_info()},
                       f, indent=2)
-        start_it = 1
+        start_it = grpo.init_iteration + 1
 
     # 1. vLLM FIRST: it sizes its memory pool from what is free when it starts.
     policy = LoRAVLLMPolicy(model_cfg, grpo, seed=seed)
@@ -100,6 +100,17 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
     if resume:
         learner.load_checkpoint(ckpt("latest"))
         policy.load_adapter(ckpt("latest"), iteration=start_it - 1)
+    elif grpo.init_from:
+        # branching design: continue from a shared warm-up checkpoint (weights + optimizer state)
+        if not os.path.exists(os.path.join(grpo.init_from, "adapter_model.safetensors")):
+            raise FileNotFoundError(f"init_from {grpo.init_from} has no adapter (did the warm-up run finish?)")
+        learner.load_checkpoint(grpo.init_from)
+        start = learner.save_checkpoint(ckpt(f"iter_{grpo.init_iteration:04d}"))
+        policy.load_adapter(start, iteration=grpo.init_iteration)
+        trajs, m = evaluate(policy, env_cfg, grpo, grpo.init_iteration)
+        save_episodes(os.path.join(run_dir, "eval", f"iter_{grpo.init_iteration:04d}.jsonl"), trajs)
+        _append_jsonl(metrics_path, {"iteration": grpo.init_iteration, "eval": m, "branched_from": grpo.init_from})
+        print(f"branched from {grpo.init_from} at iteration {grpo.init_iteration}: eval {m['success_rate']:.3f}", flush=True)
     else:
         policy.load_adapter(learner.save_checkpoint(ckpt("iter_0000")), iteration=0)
         # 2. Iteration-0 eval = the pretrained model under exactly the eval protocol.
@@ -155,6 +166,12 @@ def train(config_path: str | None, run_dir: str, resume: bool = False, time_budg
               f"collect {record['collect_s']:.0f}s update {record['update_s']:.0f}s"
               + (f"  EVAL {record['eval']['success_rate']:.3f}" if "eval" in record else ""), flush=True)
         if grpo.max_no_signal_iterations and no_signal_streak >= grpo.max_no_signal_iterations:
+            if it not in checkpoints:  # keep the final state like a scheduled checkpoint (for probing)
+                learner.save_checkpoint(ckpt(f"iter_{it:04d}"))
+                eval_trajs, m = evaluate(policy, env_cfg, grpo, it)
+                save_episodes(os.path.join(run_dir, "eval", f"iter_{it:04d}.jsonl"), eval_trajs)
+                _append_jsonl(metrics_path, {"iteration": it, "eval": m, "final_after_early_stop": True})
+                print(f"final checkpoint iter_{it:04d}: EVAL {m['success_rate']:.3f}", flush=True)
             sr = record["advantages"]["success_rate"]
             why = "the task is saturated (every group got identical returns)" if sr >= 0.5 else "the policy collapsed"
             print(f"no trainable samples for {no_signal_streak} iterations in a row; likely {why} "

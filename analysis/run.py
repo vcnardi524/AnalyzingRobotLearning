@@ -28,17 +28,27 @@ RUNS = {"distance": "results/grpo/pickupdist_7b_distance", "semantic": "results/
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", required=True)
-    p.add_argument("--iterations", default="4,12,32,80")
+    p.add_argument("--iterations", default="4,12,32,80", help="'auto' = 4,12,32 + last common checkpoint")
     p.add_argument("--seeds", default="0-249")
     p.add_argument("--model", default="Qwen/Qwen2.5-7B-Instruct")
     p.add_argument("--batch-size", type=int, default=16)
+    p.add_argument("--with-reprobe", action="store_true", help="afterwards run analysis.reprobe (v2 concepts + "
+                                                                "bootstrap tests) on the same directory")
     p.add_argument("--run-suffix", default="", help="probe results/grpo/pickupdist_7b_{distance,semantic}<suffix> "
                                                      "(e.g. _seed1); the model names stay distance_<it>/semantic_<it>")
     a = p.parse_args(argv)
     if os.path.exists(os.path.join(a.out, "results.json")):
         raise SystemExit(f"{a.out} already has results; use a new --out")
     os.makedirs(os.path.join(a.out, "hidden"), exist_ok=True)
-    iterations = parse_seeds(a.iterations)
+    if a.iterations == "auto":  # 4, 12, 32 + the last checkpoint BOTH runs have (runs can stop early)
+        def kept(root):
+            d = os.path.join(root + a.run_suffix, "checkpoints")
+            return {int(n[5:]) for n in os.listdir(d) if n.startswith("iter_")}
+        common = kept(RUNS["distance"]) & kept(RUNS["semantic"])
+        iterations = sorted({i for i in (4, 12, 32) if i in common} | {max(common)})
+    else:
+        iterations = parse_seeds(a.iterations)
+    print(f"iterations: {iterations}", flush=True)
     t0 = time.time()
 
     # 1. probe inputs
@@ -102,6 +112,10 @@ def main(argv=None):
     for f in all_plots(path):
         print("figure:", f)
     print(f"done in {time.time() - t0:.0f}s")
+    if a.with_reprobe:
+        from analysis import reprobe
+
+        reprobe.main(["--dir", a.out])
 
 
 if __name__ == "__main__":
