@@ -1,17 +1,14 @@
 """Re-probe SAVED hidden states (no model needed): all concepts incl. the harder semantic ones, plus
-paired cluster-bootstrap tests between models.
+paired cluster-bootstrap tests between models. Analysis mode "reprobe" (analysis/__main__.py).
 
-    python -m analysis.reprobe --dir results/probing/<tag> [--band 19-28] [--name v2]
-
-Reads <dir>/states.jsonl and <dir>/hidden/*.npy (written by analysis.run) and writes
-<dir>/results_<name>.json and <dir>/probes_<name>_*.png. Tests compare band-averaged probe scores
+Reads <source>/states.jsonl and <source>/hidden/*.npy (written by a "probe" run) and writes
+<out>/results_v2.json and <out>/probes_v2_*.png. The source run is never modified. Tests compare band-averaged probe scores
 (default layers 19-28, where GRPO changed the representations most; see docs/probing.md) for:
   every checkpoint vs base, and distance_<it> vs semantic_<it> at every iteration.
 """
 
 from __future__ import annotations
 
-import argparse
 import glob
 import json
 import os
@@ -24,26 +21,22 @@ from analysis.probes import paired_bootstrap, probe, seed_split
 from runner.config import parse_seeds
 
 
-def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--dir", required=True)
-    p.add_argument("--band", default="19-28")
-    p.add_argument("--name", default="v2")
-    p.add_argument("--device", default="cuda")
-    a = p.parse_args(argv)
-    out_json = os.path.join(a.dir, f"results_{a.name}.json")
+def run(source: str, out: str, band: str = "19-28", device: str = "cuda", name: str = "v2") -> str:
+    """Returns the path of the results JSON."""
+    os.makedirs(out, exist_ok=True)
+    out_json = os.path.join(out, f"results_{name}.json")
     if os.path.exists(out_json):
-        raise SystemExit(f"{out_json} exists; use a new --name")
+        raise SystemExit(f"{out_json} exists; results are never overwritten")
     t0 = time.time()
 
-    states = probe_data.load(os.path.join(a.dir, "states.jsonl"))
+    states = probe_data.load(os.path.join(source, "states.jsonl"))
     extra = [probe_data.extra_labels(s) for s in states]
     for s, e in zip(states, extra):
         s.update(e)
     concepts = {**probe_data.CONCEPTS, **probe_data.EXTRA_CONCEPTS}
-    hidden = {os.path.basename(f)[:-4]: np.load(f, mmap_mode="r") for f in sorted(glob.glob(os.path.join(a.dir, "hidden", "*.npy")))}
+    hidden = {os.path.basename(f)[:-4]: np.load(f, mmap_mode="r") for f in sorted(glob.glob(os.path.join(source, "hidden", "*.npy")))}
     n_layers = next(iter(hidden.values())).shape[1]
-    band = [layer for layer in parse_seeds(a.band) if layer < n_layers]
+    band = [layer for layer in parse_seeds(band) if layer < n_layers]
     seeds = np.array([s["seed"] for s in states])
     train, val, test = seed_split(seeds)
     print(f"{len(states)} states, {len(hidden)} checkpoints, {len(concepts)} concepts, band {band}", flush=True)
@@ -55,7 +48,7 @@ def main(argv=None):
             keep = np.array([s[c] is not None for s in states])
             y = [s[c] for s in states if s[c] is not None]
             res = [probe(np.asarray(h[keep, layer]), y, meta["kind"], meta.get("classes"), train[keep], val[keep],
-                         test[keep], device=a.device, return_rows=True) for layer in range(n_layers)]
+                         test[keep], device=device, return_rows=True) for layer in range(n_layers)]
             rows[(name, c)] = np.stack([r.pop("rows") for r in res])
             if meta["kind"] == "regression":
                 ytest[c] = res[0]["y_test"].astype(np.float64)
@@ -92,7 +85,4 @@ def main(argv=None):
             if t:
                 line.append(f"{x.split('_')[0][:4]}-{y_.split('_')[0][:4]} {t['diff']:+.3f} [{t['ci95'][0]:+.3f},{t['ci95'][1]:+.3f}]")
         print(f"  {c:<13} " + " | ".join(line))
-
-
-if __name__ == "__main__":
-    main()
+    return out_json

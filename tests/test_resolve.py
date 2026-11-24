@@ -1,4 +1,4 @@
-"""Tests for the experiment tooling: runner/config.py, slurms/resolve.py and run.sh."""
+"""Tests for the experiment tooling: runner/config.py, slurms/resolve.py, runner/run.py and run.sh."""
 
 import json
 import os
@@ -11,7 +11,7 @@ import pytest
 from evaluation.run_episode import EpisodeConfig
 from policy.llm import GenConfig
 from runner import config as C
-from runner.run import build_parser, episode_config, gen_config
+from evaluation.__main__ import build_parser, episode_config, gen_config
 
 ROOT = Path(__file__).resolve().parent.parent
 RESOLVE = ["python3", "-I", str(ROOT / "slurms" / "resolve.py")]
@@ -30,6 +30,7 @@ def spec(cfg, tmp_path, j, only=""):
 
 
 MODELS3 = {
+    "task": "evaluation",
     "seed": 0,
     "runs": [
         {"name": "a_act", "seeds": "0"},
@@ -85,34 +86,51 @@ def test_spec_only_filters_runs(tmp_path):
 
 
 # ---------------------------------------------------------------- resolver: validation
+def ev(**kw):
+    """An evaluation experiment with the given top-level keys."""
+    return {"task": "evaluation", "seed": 0, **kw}
+
+
 @pytest.mark.parametrize("cfg,needle", [
-    ({"seed": 0, "runs": [{"name": "x", "temprature": 1.0}]}, "unknown key"),
-    ({"seed": 0, "runs": [{"name": "x", "k": 4}]}, "identical greedy rollouts"),
-    ({"seed": 0, "runs": [{"name": "x", "time": "1:00:00"}]}, "top-level \"slurm\" block"),
-    ({"seed": 0, "runs": [{"name": "x", "env": {"obs_format": "pixels"}}]}, "obs_format must be one of"),
-    ({"seed": 0, "runs": [{"name": "x", "seeds": "5-2"}]}, "seeds must look like"),
-    ({"seed": 0, "runs": [{"name": "x", "k": "4"}]}, "wrong type"),
-    ({"seed": 0, "runs": [{"name": "x"}, {"name": "x"}]}, "unique"),
-    ({"runs": [{"name": "x"}]}, '"seed" is required'),
-    ({"seed": 0, "model": {"backend": "tgi"}, "runs": [{"name": "x"}]}, "backend must be one of"),
+    (ev(runs=[{"name": "x", "temprature": 1.0}]), "unknown key"),
+    (ev(runs=[{"name": "x", "k": 4}]), "identical greedy rollouts"),
+    (ev(runs=[{"name": "x", "time": "1:00:00"}]), 'top-level "slurm" block'),
+    (ev(runs=[{"name": "x", "slurm": {"time": "1:00:00"}}]), 'top-level "slurm" block'),
+    (ev(runs=[{"name": "x", "env": {"obs_format": "pixels"}}]), "obs_format must be one of"),
+    (ev(runs=[{"name": "x", "seeds": "5-2"}]), "seeds must look like"),
+    (ev(runs=[{"name": "x", "k": "4"}]), "wrong type"),
+    (ev(runs=[{"name": "x"}, {"name": "x"}]), "unique"),
+    ({"task": "evaluation", "runs": [{"name": "x"}]}, '"seed" (a non-negative integer) is required'),
+    ({"seed": 0, "runs": [{"name": "x"}]}, '"task" is required'),
+    ({"task": "deploy", "seed": 0, "runs": [{"name": "x"}]}, '"task" is required'),
+    (ev(grpo={}, runs=[{"name": "x"}]), "unknown top-level key"),
+    (ev(model={"backend": "tgi"}, runs=[{"name": "x"}]), "backend must be one of"),
+    # cluster rules (runner/config.py CLUSTERS)
+    (ev(model={"dtype": "bfloat16"}, runs=[{"name": "x"}]), "bfloat16 does not run on pod"),
+    (ev(slurm={"cluster": "styx", "partition": "styx", "mem": None}, runs=[{"name": "x"}]), "gpu_type must name"),
+    (ev(slurm={"cluster": "styx", "partition": "styx", "gpu_type": "h200-1g.35gb"}, runs=[{"name": "x"}]),
+     "mem must be null"),
+    (ev(slurm={"cluster": "pod", "partition": "styx"}, runs=[{"name": "x"}]), "is not on pod"),
+    (ev(slurm={"time": "soon"}, runs=[{"name": "x"}]), "not a Slurm time"),
 ])
 def test_resolver_rejects_bad_configs(tmp_path, cfg, needle):
     assert needle in resolve(cfg, tmp_path, "--jobs", ok=False)
 
 
 # ---------------------------------------------------------------- run.sh
-def run_sh(tmp_path, *args):
-    env = {**os.environ, "EXP_DIR": str(tmp_path / "configs"), "RESULTS_ROOT": str(tmp_path / "results")}
+def run_sh(tmp_path, *args, env_cluster="pod"):
+    env = {**os.environ, "EXP_DIR": str(tmp_path / "experiments"), "RESULTS_ROOT": str(tmp_path / "results"),
+           "CLUSTER": env_cluster}
     return subprocess.run([str(ROOT / "run.sh"), *args], capture_output=True, text=True, env=env, cwd=ROOT)
 
 
 @pytest.fixture
 def exp_dir(tmp_path):
-    (tmp_path / "configs").mkdir()
-    cfg = {"seed": 0, "model": {"backend": "random"}, "slurm": {"gpus": 0},
+    (tmp_path / "experiments").mkdir()
+    cfg = {"task": "evaluation", "seed": 0, "model": {"backend": "random"}, "slurm": {"gpus": 0},
            "runs": [{"name": "r1", "seeds": "0-1", "k": 2, "temperature": 1.0},
                     {"name": "r2", "seeds": "0", "env": {"max_steps": 5}}]}
-    (tmp_path / "configs" / "t.json").write_text(json.dumps(cfg))
+    (tmp_path / "experiments" / "t.json").write_text(json.dumps(cfg))
     return tmp_path
 
 
@@ -129,19 +147,135 @@ def test_run_sh_local_layout_and_guards(exp_dir):
     assert res.returncode == 0, res.stderr + res.stdout
     out = exp_dir / "results" / "t"
     for r in ("r1", "r2"):
-        assert {"config.json", "episodes.jsonl", "metrics.json", "env.txt", "git.txt"} <= set(os.listdir(out / r))
+        assert {"config.json", "episodes.jsonl", "metrics.json", "env.txt", "git.txt", "run_info.json"} <= set(os.listdir(out / r))
+        (attempt,) = json.load(open(out / r / "run_info.json"))["attempts"]
+        assert attempt["status"] == "ok" and attempt["exit_code"] == 0 and attempt["task"] == "evaluation"
+        assert attempt["run"] == r and attempt["experiment"] == "t" and "versions" in attempt
     assert len((out / "r1" / "episodes.jsonl").read_text().splitlines()) == 4  # 2 seeds x k=2
     assert json.load(open(out / "r2" / "config.json"))["env"]["max_steps"] == 5
     (job_dir,) = (out / "_jobs").iterdir()
     assert {"spec.json", "env.txt"} <= set(os.listdir(job_dir))
-    log = (exp_dir / "configs" / "runs.tsv").read_text().splitlines()
+    log = (exp_dir / "experiments" / "runs.tsv").read_text().splitlines()
     assert len(log) == 3 and all("\tlocal\t" in line for line in log[1:])
 
     again = run_sh(exp_dir, "--local", "t")  # never overwrite
     assert again.returncode != 0 and "already exists" in again.stderr
 
-    cfg = json.loads((exp_dir / "configs" / "t.json").read_text())
+    cfg = json.loads((exp_dir / "experiments" / "t.json").read_text())
     cfg["runs"].append({"name": "r3", "seeds": "0"})
-    (exp_dir / "configs" / "t.json").write_text(json.dumps(cfg))
+    (exp_dir / "experiments" / "t.json").write_text(json.dumps(cfg))
     changed = run_sh(exp_dir, "--local", "t", "--only", "r3")  # same results dir, edited config
     assert changed.returncode != 0 and "changed since runs were submitted" in changed.stderr
+
+
+
+def test_run_sh_refuses_other_cluster_and_resume_of_evaluation(exp_dir):
+    res = run_sh(exp_dir, "--local", "t", env_cluster="styx")
+    assert res.returncode != 0 and "is for cluster pod, but this machine is styx" in res.stderr
+    assert not (exp_dir / "results").exists()
+    res = run_sh(exp_dir, "--local", "t", "--resume")
+    assert res.returncode != 0 and "--resume is for training runs only" in res.stderr
+
+
+# ---------------------------------------------------------------- resolver: training + analysis jobs
+TRAIN = {
+    "task": "training", "seed": 0,
+    "model": {"dtype": "bfloat16", "max_model_len": 2048},
+    "env": {"id": "BabyAI-PickupDist-v0", "obs_format": "full_text", "history_format": "none"},
+    "grpo": {"shaping": "distance", "shaping_coef": 0.5},
+    "slurm": {"cluster": "styx", "partition": "styx", "gpu_type": "h200-3g.71gb", "mem": None, "time": "3:00:00"},
+    "runs": [{"name": "a"}, {"name": "b", "seed": 1, "grpo": {"shaping": "semantic", "shaping_coef": 1.0},
+                                "slurm": {"time": "5:00:00"}}],
+}
+
+
+def test_training_one_job_per_run_with_overrides(tmp_path):
+    assert resolve(TRAIN, tmp_path, "--jobs").strip() == "2"
+    a, b = (spec(TRAIN, tmp_path, j)["runs"][0] for j in range(2))
+    assert a["grpo"]["shaping"] == "distance" and a["seed"] == 0 and a["time_budget_h"] == 2.5
+    assert b["grpo"]["shaping"] == "semantic" and b["grpo"]["shaping_coef"] == 1.0 and b["seed"] == 1
+    assert b["time_budget_h"] == 4.5 and b["grpo"]["k"] == a["grpo"]["k"]  # untouched keys come from the top level
+    assert "TIME=5:00:00" in resolve(TRAIN, tmp_path, "--job", "1")
+    resumed = json.loads(resolve(TRAIN, tmp_path, "--job-spec", "0", str(tmp_path / "results"), "", "--resume"))
+    assert resumed["resume"] is True and spec(TRAIN, tmp_path, 0)["resume"] is False
+
+
+ANALYSIS = {
+    "task": "analysis", "seed": 0, "model": {"dtype": "bfloat16"},
+    "analysis": {"mode": "reprobe"},
+    "slurm": {"cluster": "styx", "partition": "styx", "gpu_type": "h200-1g.35gb", "mem": None},
+    "runs": [{"name": "p", "analysis": {"mode": "probe", "train_runs": {"distance": "d", "semantic": "s"}},
+              "slurm": {"gpu_type": "h200-3g.71gb"}},
+             {"name": "r", "analysis": {"source": "results/probing/p"}},
+             {"name": "c", "analysis": {"mode": "seed_compare", "sources": ["x:80", "y:64"], "device": "cpu"},
+              "slurm": {"gpus": 0, "gpu_type": None}}],
+}
+
+
+def test_analysis_jobs_modes_and_model_check(tmp_path):
+    assert resolve(ANALYSIS, tmp_path, "--jobs").strip() == "3"
+    shells = [resolve(ANALYSIS, tmp_path, "--job", str(j)) for j in range(3)]
+    assert "MODEL=Qwen/Qwen2.5-1.5B-Instruct" in shells[0] and "MIN_GPU_GB=63" in shells[0]
+    assert "MODEL=''" in shells[1] and "MODEL=''" in shells[2]  # no model loaded -> no HF cache check
+    assert "GPUS=0" in shells[2]
+    assert spec(ANALYSIS, tmp_path, 1)["runs"][0]["analysis"]["source"] == "results/probing/p"
+
+
+@pytest.mark.parametrize("analysis,needle", [
+    ({"mode": "probe", "train_runs": {"distance": "d"}}, "exactly the keys"),
+    ({"mode": "reprobe"}, "needs source"),
+    ({"mode": "seed_compare", "sources": ["x:80"]}, "at least two sources"),
+    ({"mode": "seed_compare", "sources": ["x", "y"]}, "sources entries look like"),
+])
+def test_analysis_rejects_incomplete_modes(tmp_path, analysis, needle):
+    cfg = {**ANALYSIS, "analysis": analysis, "runs": [{"name": "x"}]}
+    assert needle in resolve(cfg, tmp_path, "--jobs", ok=False)
+
+
+# ---------------------------------------------------------------- runner/run.py
+def test_find_task_requires_init_and_main(tmp_path, monkeypatch):
+    import sys
+
+    from runner import run as R
+    for task in C.TASKS:
+        assert callable(R.find_task(task).run_job)
+    (tmp_path / "nomain").mkdir()
+    (tmp_path / "nomain" / "__init__.py").write_text("")
+    (tmp_path / "noinit").mkdir()
+    (tmp_path / "noinit" / "__main__.py").write_text("def run_job(spec): return 0")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(R, "TASKS", (*C.TASKS, "nomain", "noinit"))
+    with pytest.raises(SystemExit, match="__main__.py not found"):
+        R.find_task("nomain")
+    with pytest.raises(SystemExit, match="__init__.py not found"):
+        R.find_task("noinit")
+    with pytest.raises(SystemExit, match="unknown task"):
+        R.find_task("policy")
+    sys.modules.pop("nomain", None), sys.modules.pop("noinit", None)
+
+
+def test_run_records_every_attempt_even_on_failure(tmp_path, monkeypatch):
+    import types
+
+    from runner import run as R
+    calls = []
+
+    def run_job(spec):
+        calls.append(spec["resume"])
+        if spec["resume"]:
+            raise RuntimeError("boom")
+        return 3
+
+    monkeypatch.setattr(R, "find_task", lambda task: types.SimpleNamespace(run_job=run_job))
+    run_dir = tmp_path / "results" / "e" / "r"
+    base = {"task": "training", "experiment": "e", "job": "job0_r", "runs": [{"name": "r", "run_dir": str(run_dir)}]}
+    p = tmp_path / "spec.json"
+    p.write_text(json.dumps({**base, "resume": False}))
+    assert R.run(str(p)) == 3
+    p.write_text(json.dumps({**base, "resume": True}))
+    with pytest.raises(RuntimeError):
+        R.run(str(p))
+    first, second = json.load(open(run_dir / "run_info.json"))["attempts"]
+    assert (first["status"], first["exit_code"], first["resume"]) == ("failed", 3, False)
+    assert (second["status"], second["exit_code"], second["resume"]) == ("failed", 1, True)
+    assert all("finished_utc" in a and a["run"] == "r" for a in (first, second)) and calls == [False, True]

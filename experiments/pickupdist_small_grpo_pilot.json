@@ -1,0 +1,106 @@
+{
+  "description": "PILOT for pickupdist_{1p5b,3b}_grpo on pod: 3 full-size iterations per view and model; does LoRA + fp16 work on V100, and how long is an iteration?",
+  "notes": "Same per-iteration size as the real runs (8 seeds x K=8). Checks: vLLM generates with the LoRA adapter on V100 (sm_70, never tried before), the fp16 learner gives finite losses, rollout_vs_learner_logprob_gap stays small (weight sync), and how long collect / update take per iteration for each view. Set the real runs' slurm.time (and maybe iterations) from these numbers. Zero-shot greedy success is the iteration-0 eval.",
+  "task": "training",
+  "seed": 0,
+  "model": {
+    "backend": "vllm",
+    "dtype": "float16",
+    "max_model_len": 8192
+  },
+  "env": {
+    "id": "BabyAI-PickupDist-v0",
+    "obs_format": "full_text",
+    "history_format": "none",
+    "history_len": null,
+    "max_steps": 49,
+    "allowed_actions": [
+      "TURN_LEFT",
+      "TURN_RIGHT",
+      "MOVE_FORWARD",
+      "PICKUP",
+      "DROP"
+    ]
+  },
+  "grpo": {
+    "iterations": 3,
+    "seeds_per_iteration": 8,
+    "k": 8,
+    "reasoning": false,
+    "reward": "shaped",
+    "advantage_mode": "gigpo",
+    "step_gamma": 0.95,
+    "step_weight": 1.0,
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "learning_rate": 2e-05,
+    "kl_coef": 0.0,
+    "minibatch_size": 128,
+    "micro_batch_size": 8,
+    "eval_seeds": "0-19",
+    "checkpoint_schedule": "0,3"
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "gpu",
+    "gpus": 1,
+    "gpu_type": null,
+    "cpus": 6,
+    "mem": "48G",
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "1p5b_full_distance",
+      "model": {
+        "id": "Qwen/Qwen2.5-1.5B-Instruct"
+      },
+      "grpo": {
+        "shaping": "distance",
+        "shaping_coef": 0.5
+      }
+    },
+    {
+      "name": "1p5b_partial_distance",
+      "model": {
+        "id": "Qwen/Qwen2.5-1.5B-Instruct"
+      },
+      "env": {
+        "obs_format": "text",
+        "history_format": "pairs"
+      },
+      "grpo": {
+        "advantage_mode": "episode",
+        "shaping": "distance",
+        "shaping_coef": 0.5,
+        "micro_batch_size": 4
+      }
+    },
+    {
+      "name": "3b_full_distance",
+      "model": {
+        "id": "Qwen/Qwen2.5-3B-Instruct"
+      },
+      "grpo": {
+        "shaping": "distance",
+        "shaping_coef": 0.5
+      }
+    },
+    {
+      "name": "3b_partial_distance",
+      "model": {
+        "id": "Qwen/Qwen2.5-3B-Instruct"
+      },
+      "env": {
+        "obs_format": "text",
+        "history_format": "pairs"
+      },
+      "grpo": {
+        "advantage_mode": "episode",
+        "shaping": "distance",
+        "shaping_coef": 0.5,
+        "micro_batch_size": 4
+      }
+    }
+  ]
+}

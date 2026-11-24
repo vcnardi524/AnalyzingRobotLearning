@@ -3,13 +3,15 @@
 Standard library only: ``slurms/resolve.py`` imports this on the login node without the venv, and
 the runner, the episode loop and the policies take their defaults from here. To add a setting, add
 a field to one of the dataclasses below. The config-file schema, the validation, the command-line
-flags (``python -m runner.run --help``) and the job specs that run.sh writes all follow from it.
+flags (``python -m evaluation --help``) and the job specs that run.sh writes all follow from it.
 
-Sections (also the sections of a configs/<name>.json file):
-  ModelConfig  which model and how it is loaded. Runs with identical ModelConfigs share one job.
+Sections (also the sections of an experiments/<name>.json file):
+  ModelConfig  which model and how it is loaded. Evaluation runs with identical ModelConfigs share one job.
   EnvConfig    the task and what the model is shown (observation/history format, limits, actions).
-  RunConfig    what to run on a loaded model: seeds, K rollouts, sampling, chain of thought.
+  RunConfig    evaluation: what to run on a loaded model: seeds, K rollouts, sampling, chain of thought.
   SlurmConfig  resources for each Slurm job.
+Task-specific sections live next to their task: training/config.py (GRPOConfig) and
+analysis/config.py (AnalysisConfig).
 """
 
 from __future__ import annotations
@@ -17,6 +19,9 @@ from __future__ import annotations
 import argparse
 from dataclasses import MISSING, asdict, dataclass, field, fields
 
+# "task" of an experiment = the package that runs it (it must have __init__.py and __main__.py;
+# runner/run.py checks). evaluation: zero-shot baseline; training: GRPO; analysis: probing.
+TASKS = ("evaluation", "training", "analysis")
 ALL_ACTIONS = ("TURN_LEFT", "TURN_RIGHT", "MOVE_FORWARD", "PICKUP", "DROP", "TOGGLE", "DONE")
 BACKENDS = ("vllm", "hf", "random")
 OBS_FORMATS = ("grid", "text", "full_grid", "full_text")
@@ -106,8 +111,20 @@ class RunConfig:
             raise ConfigError(f"{where}: seed must be >= 0 and max_new_tokens >= 1")
 
 
+# Everything that differs between the two clusters lives here (and cluster detection in run.sh):
+#   pod   UCSB CNSI cluster: 4x Tesla V100 (sm_70) per node on partition "gpu". No bf16. --mem is fine.
+#   styx  shared H200 node, split into MIG slices: a typed GPU is required (e.g. h200-3g.71gb), and --mem is
+#         rejected (the node advertises 1 MB). Cores are not constrained, so jobs cap their thread pools.
+CLUSTERS = {
+    "pod": {"partitions": ("gpu", "short", "batch", "largemem"), "typed_gpu": False, "mem": True, "bf16": False},
+    "styx": {"partitions": ("styx",), "typed_gpu": True, "mem": False, "bf16": True},
+}
+
+
 @dataclass
 class SlurmConfig:
+    cluster: str = _opt("pod", "which cluster this experiment is for; run.sh refuses to submit it on the other one",
+                        kind=str, choices=tuple(CLUSTERS))
     partition: str = _opt("gpu", kind=str)
     gpus: int = _opt(1, kind=int)
     gpu_type: str | None = _opt(None, "typed GRES, e.g. h200-3g.71gb on styx (null = any GPU: --gres=gpu:N)",
@@ -118,16 +135,65 @@ class SlurmConfig:
     time: str = _opt("2:00:00", "must cover every run grouped into the job", kind=str)
 
     def validate(self, where: str) -> None:
+        _check_choices(self, where)
         if self.gpus < 0 or self.cpus < 1:
             raise ConfigError(f"{where}: gpus must be >= 0 and cpus >= 1")
         if self.gpu_type is not None and not self.gpu_type.replace("-", "").replace(".", "").isalnum():
             raise ConfigError(f"{where}: gpu_type {self.gpu_type!r} looks wrong")
+        try:
+            hours = time_to_hours(self.time)
+        except (ValueError, KeyError):
+            raise ConfigError(f"{where}: time {self.time!r} is not a Slurm time (e.g. 2:00:00 or 1-02:00:00)") from None
+        if hours <= 0:
+            raise ConfigError(f"{where}: time must be > 0")
+        profile = CLUSTERS[self.cluster]
+        if self.partition not in profile["partitions"]:
+            raise ConfigError(f"{where}: partition {self.partition!r} is not on {self.cluster} "
+                              f"(partitions: {list(profile['partitions'])})")
+        if profile["typed_gpu"] and self.gpus > 0 and not self.gpu_type:
+            raise ConfigError(f'{where}: on {self.cluster}, gpu_type must name the GPU (e.g. "h200-3g.71gb"), '
+                              f"so the job cannot land on whatever slice is free")
+        if not profile["mem"] and self.mem:
+            raise ConfigError(f"{where}: on {self.cluster}, mem must be null (the node advertises 1 MB; --mem is rejected)")
+
+    def min_gpu_gb(self) -> int:
+        """Smallest memory the assigned GPU may have (checked in the job by slurms/gpu_preflight.py).
+
+        GRES names are in GB and torch reports GiB: a "35gb" MIG slice shows 32.5 GiB, "71gb" 69.8 GiB.
+        Require 90% of the nominal size, which catches a smaller slice and tolerates the units."""
+        import re
+
+        m = re.search(r"(\d+)gb", self.gpu_type or "")
+        if m:
+            return int(int(m.group(1)) * 0.9)
+        return {"h200": 125}.get(self.gpu_type or "", 0)
 
 
 SECTIONS = {"model": ModelConfig, "env": EnvConfig, "run": RunConfig, "slurm": SlurmConfig}
 
 
+def check_model_on_cluster(model: ModelConfig, slurm: SlurmConfig, where: str) -> None:
+    """A model setting the cluster's GPUs cannot run (pod's V100s have no bf16)."""
+    if model.backend != "random" and model.device != "cpu" and slurm.gpus > 0 \
+            and model.dtype == "bfloat16" and not CLUSTERS[slurm.cluster]["bf16"]:
+        raise ConfigError(f'{where}: model.dtype bfloat16 does not run on {slurm.cluster} (V100s have no bf16); '
+                          f'use "float16"')
+
+
 # ---------------------------------------------------------------- helpers
+def time_to_hours(t: str) -> float:
+    """Slurm time formats: MM, MM:SS, HH:MM:SS, D-HH, D-HH:MM, D-HH:MM:SS."""
+    days = 0
+    if "-" in t:
+        d, t = t.split("-", 1)
+        days = int(d)
+        h, m, s = ([int(x) for x in t.split(":")] + [0, 0])[:3]
+    else:
+        parts = [int(x) for x in t.split(":")]
+        h, m, s = {1: (0, parts[0], 0), 2: (0, parts[0], parts[1]), 3: tuple(parts)}[len(parts)]
+    return days * 24 + h + m / 60 + s / 3600
+
+
 def parse_seeds(spec: str) -> list[int]:
     seeds: list[int] = []
     for part in str(spec).split(","):
@@ -157,6 +223,8 @@ def _check_type(f, value, where: str):
         "opt_int": value is None or (isinstance(value, int) and not isinstance(value, bool)),
         "opt_int_all": value is None or (isinstance(value, int) and not isinstance(value, bool)),
         "str_list": isinstance(value, list) and all(isinstance(v, str) for v in value),
+        "str_dict": isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str)
+                                                    for k, v in value.items()),
     }[kind]
     if not ok:
         raise ConfigError(f"{where}: {f.name} has the wrong type: {value!r}")

@@ -12,9 +12,10 @@ Two modes:
     return-to-go of a step with the returns-to-go of all OTHER steps in the same group taken from
     the IDENTICAL state ("anchor state", keyed by the observation text). This is what makes dense
     rewards useful: it credits individual decisions, not just whole episodes. It needs identical
-    states to recur across rollouts. With full observability, no history and one env seed per
-    group, they do (every rollout starts from the same state, and states repeat whenever
-    trajectories cross). A state seen only once gets step advantage 0.
+    states to recur across rollouts. With full observability and one env seed per group, they do
+    (every rollout starts from the same state, and states repeat whenever trajectories cross).
+    Steps are keyed by the observation text alone, not the whole prompt, so a history in the
+    prompt (e.g. previous actions) does not split them. A state seen only once gets step advantage 0.
 
 A step's reward is the env reward plus the shaping term that training/rewards.py logs in
 ``step["info"]["shaping"]``.

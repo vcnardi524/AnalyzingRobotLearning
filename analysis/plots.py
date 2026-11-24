@@ -1,4 +1,4 @@
-"""Figures from analysis/run.py's results.json (matplotlib, no display needed)."""
+"""Figures from a probe run's results.json (analysis/__main__.py) (matplotlib, no display needed)."""
 
 from __future__ import annotations
 
@@ -245,7 +245,11 @@ def perturb_plots(results_path: str) -> list[str]:
     out = os.path.dirname(results_path)
     kinds = list(res["kinds"])[1:]
     models = res["models"]
-    col = lambda n: COLORS["base"] if n == "base" else COLORS[n.split("_")[0]]  # noqa: E731
+    def col(n):
+        for key, c in (("distance", COLORS["distance"]), ("semantic", COLORS["semantic"]), ("sparse", "#1baf7a")):
+            if key in n:
+                return c
+        return COLORS["base"]
     fig, axes = plt.subplots(1, len(kinds), figsize=(4.2 * len(kinds), 3.8), sharey=True)
     for ax, kd in zip(axes, kinds):
         for n, m in models.items():

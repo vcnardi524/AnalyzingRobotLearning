@@ -137,10 +137,21 @@ def design_section(design, res, L):
     return lines
 
 
-def main():
+def main(argv=None):
+    import argparse
+
+    global OUT
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--out", default=OUT, help="where REPORT.md and its figures go")
+    p.add_argument("--inputs", default=None, help="comma-separated directories searched for the compare outputs "
+                                                   "(<design>.json); default --out")
+    a = p.parse_args(argv)
+    OUT = a.out
+    inputs = (a.inputs or a.out).split(",")
     os.makedirs(OUT, exist_ok=True)
     L = 24
-    R = {d: load(f"{OUT}/{d}.json") for d in ("noise", "main", "strong", "branching")}
+    R = {d: next((r for r in (load(f"{i}/{d}.json") for i in inputs) if r is not None), None)
+         for d in ("noise", "main", "strong", "branching")}
     lines = [f"# Representation analysis report", "",
              f"*Auto-generated {datetime.datetime.now():%Y-%m-%d %H:%M} by `python -m analysis.report`. "
              "Question: do the two dense rewards (distance vs semantic), or dense vs sparse reward, leave a consistent "

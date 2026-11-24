@@ -1,0 +1,46 @@
+{
+  "description": "Probe the GRPO checkpoints: probe states -> hidden states of base + distance/semantic checkpoints -> probes + CKA",
+  "notes": "One run per training seed (docs/probing.md sections 1-4). train_runs point at where the four models analysed so far were trained (results/grpo/pickupdist_7b_<run>, written by the old train.sh); for models trained with experiments/pickupdist_7b_grpo.json use results/pickupdist_7b_grpo/<run>. seed 0 = the probe-state placement used so far (states.jsonl must be identical across runs for seed_compare). semantic_seed1 stopped itself at iteration 67, so seed 1 is probed up to 64.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "probe",
+    "seeds": "0-249",
+    "batch_size": 16
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 1,
+    "gpu_type": "h200-3g.71gb",
+    "cpus": 8,
+    "mem": null,
+    "time": "1:30:00"
+  },
+  "runs": [
+    {
+      "name": "initial",
+      "analysis": {
+        "iterations": "4,12,32,80",
+        "train_runs": {
+          "distance": "results/grpo/pickupdist_7b_distance",
+          "semantic": "results/grpo/pickupdist_7b_semantic"
+        }
+      }
+    },
+    {
+      "name": "seed1",
+      "analysis": {
+        "iterations": "4,12,32,64",
+        "train_runs": {
+          "distance": "results/grpo/pickupdist_7b_distance_seed1",
+          "semantic": "results/grpo/pickupdist_7b_semantic_seed1"
+        }
+      }
+    }
+  ]
+}

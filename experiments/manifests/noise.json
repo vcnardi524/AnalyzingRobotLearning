@@ -1,0 +1,4 @@
+{
+ "distance_seed2_rep_32": "results/grpo/pickupdist_7b_distance_seed2_rep/checkpoints/iter_0032",
+ "semantic_seed2_rep_32": "results/grpo/pickupdist_7b_semantic_seed2_rep/checkpoints/iter_0032"
+}

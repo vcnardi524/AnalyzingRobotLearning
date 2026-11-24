@@ -1,0 +1,54 @@
+{
+  "description": "Follow-ups on saved probe runs (no model): harder semantic probes + cluster-bootstrap tests, and seed-vs-reward CKA",
+  "notes": "Needs the probing experiment's runs first (results/probing/<run>; submit with --after <its job ids>). reprobe = docs/probing.md section 3 per seed; seed_compare = section 4.2. The old probe.sh wrote these into the probe run directories (results/probing/<run>/results_v2.json, results/probing/seed_compare.json); now each is its own run directory under results/probing_v2/.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "reprobe",
+    "band": "19-28",
+    "device": "cuda"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 1,
+    "gpu_type": "h200-1g.35gb",
+    "cpus": 8,
+    "mem": null,
+    "time": "1:00:00"
+  },
+  "runs": [
+    {
+      "name": "initial",
+      "analysis": {
+        "source": "results/probing/initial"
+      }
+    },
+    {
+      "name": "seed1",
+      "analysis": {
+        "source": "results/probing/seed1"
+      }
+    },
+    {
+      "name": "seed_compare",
+      "analysis": {
+        "mode": "seed_compare",
+        "device": "cpu",
+        "sources": [
+          "results/probing/initial:80",
+          "results/probing/seed1:64"
+        ]
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "time": "0:30:00"
+      }
+    }
+  ]
+}

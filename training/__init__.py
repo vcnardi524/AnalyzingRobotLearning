@@ -1,4 +1,4 @@
-"""GRPO training on top of the baseline (UNTESTED SKELETON -- see docs/grpo_plan.md).
+"""GRPO training on top of the baseline (task "training"; entry point training/__main__.py, see docs/grpo_plan.md).
 
 Data flow of one iteration:
 

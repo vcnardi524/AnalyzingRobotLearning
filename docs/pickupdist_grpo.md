@@ -15,7 +15,7 @@ Before training we measured the untrained 7B model. The first format, an ASCII m
 | Observation | Greedy success (50 eval seeds) | Sampled success, T=1 (8 seeds × 8) | Groups with mixed success | Avg. episode length (greedy) |
 |---|---|---|---|---|
 | `full_grid` (ASCII map) | **0%** | 0% | 0/8 | 49 (always times out) |
-| `full_text` (text description) | **20%** | **67%** | 3/8 | 40 |
+| `full_text` (text description) | **20%** | **67%** on these 8 rooms (**46%** averaged over the first rollouts of all 18 later runs; range 23–83%) | 3/8 | 40 |
 
 - **With the map, 94% of steps were `MOVE_FORWARD` into a wall or object.** The agent didn't move, so without history the prompt stayed identical and the model repeated the same move until the episode timed out. The model could not read its own position or what was in front of it from the 2-character grid.
 - **We tested four formats on a small sample** (30 greedy seeds plus 4 sampled groups of 8):
@@ -155,22 +155,24 @@ checkpoint   at schedule iterations: keep adapter + greedy eval on seeds 0-49
 ### 3.2 New package `training/`
 | File | What it does |
 |---|---|
-| `config.py` | `GRPOConfig`: every training setting with its default and help text, validated like `runner/config.py` (unknown keys and wrong types are errors). `load()` reads `configs/grpo/<name>.json` (`model`, `env`, `grpo`, `slurm` sections) and checks cross-section rules, e.g. GiGPO requires full observation with no history. |
+| `config.py` | `GRPOConfig`: every training setting with its default and help text, validated like `runner/config.py` (unknown keys and wrong types are errors). `check_run` / `check_slurm` hold the cross-section rules (e.g. GiGPO requires full observation with no history; one GPU), which `slurms/resolve.py` applies to every run of a training experiment. |
 | `rewards.py` | `ShapedEnv`: a `MiniGridEnv` subclass that computes the `distance` or `semantic` shaping from the true env state and returns it in `StepResult.info`. Rewards are never shown to the policy. |
 | `advantages.py` | `group_advantages`; `assign_advantages` (episode-level GRPO); `gigpo_advantages` (episode + step level); `returns_to_go`; `step_rewards` (env + shaping) |
-| `samples.py` | `StepSample` and `build_samples`. Each model call is its own sequence: the prompt holds observation and history, the completion is the action. Retries of a step share that step's advantage. Invalid outputs are trained on with the step's advantage by default. |
+| `samples.py` | `StepSample` and `build_samples`. Each model call is its own sequence: the prompt holds observation and history, the completion is the action. Retries of a step share that step's advantage. Invalid outputs are dropped by default (`invalid_attempts`; until 2026-11-20 they were trained on with the step's advantage). |
 | `loss.py` | `collate` left-pads so completions end together; `token_logprobs` asks the model for only the last C+1 logits (`logits_to_keep`), with explicit position IDs for left padding; `grpo_loss` is the clipped objective with optional k3 KL, token- or sequence-mean, and a minibatch-wide normalizer for gradient accumulation. |
 | `learner.py` | `Learner`: HF model + peft LoRA (adapters in fp32), autocast in the model dtype (a GradScaler only for fp16), AdamW, gradient checkpointing. `fill_old_logprobs`, `update`, `save_checkpoint` (adapter + atomic optimizer state), `load_checkpoint` (resume). |
 | `rollouts.py` | `LoRAVLLMPolicy`: vLLM with `enable_lora`; `load_adapter` switches generation to a new adapter. `collect` (training rollouts) and `evaluate` (greedy eval). |
-| `train.py` | The loop, output layout, resume, a time budget that stops cleanly and resumably (exit 3), and a no-signal stop (exit 4 after 3 iterations in a row with nothing to train on). vLLM starts before the learner so it sizes its memory pool correctly. |
+| `__main__.py` | The task entry point (was `train.py`): the loop, output layout, resume, a time budget that stops cleanly and resumably (exit 3), and a no-signal stop (exit 4 after 3 iterations in a row with nothing to train on). vLLM starts before the learner so it sizes its memory pool correctly. |
 
-### 3.3 Launching on styx: `train.sh` + `slurms/`
+### 3.3 Launching on styx: `run.sh` + `slurms/`
+Training originally had its own launcher (`train.sh`, `slurms/resolve_train.py`, `slurms/_train.slurm`). On 2026-11-20 it was folded into the one launcher every task uses (see the README):
+
 | File | What it does |
 |---|---|
-| `train.sh` | `./train.sh <name> [--tag T] [--after JOB] [--dry-run]`, `./train.sh --resume <run_dir>`, `./train.sh --list`. One job, one typed GPU. Records `git.txt` and appends to `configs/runs.tsv`. `--after` uses `afterany`, so runs go back to back regardless of outcome. |
-| `slurms/resolve_train.py` | Validates a GRPO config on the login node (standard library only). Refuses a missing GPU type, more than one GPU, `--mem`, or too short a time limit. Computes the time budget (limit minus 30 minutes) and the minimum GPU memory to expect. |
-| `slurms/_train.slurm` | Job template: offline HF, per-job compile caches under `/tmp` removed on exit, thread pools capped to the requested CPUs, GPU preflight, explanation of each exit code. |
-| `slurms/gpu_preflight.py` | Stops the job unless exactly one CUDA device is visible, it has at least 90% of the nominal memory (GRES sizes are in GB, torch reports GiB), and at least 90% of it is free. |
+| `run.sh` | `./run.sh pickupdist_7b_grpo [--only RUN] [--tag T] [--after JOB \| --after-any JOB] [--dry-run] [--resume]`. One job (one typed GPU) per training run. Records `git.txt` and appends to `experiments/runs.tsv`. `--after-any` starts a job when another ends regardless of outcome, so runs can go back to back. |
+| `slurms/resolve.py` | Validates the experiment on the login node (standard library only): the cluster rules in `runner/config.py` (on styx a typed GPU, no `--mem`) plus `training/config.py`'s checks (exactly one GPU, a time limit longer than the 30-minute stop margin). Writes each run's time budget (limit minus 30 minutes) into the job spec, and the minimum GPU memory to expect. |
+| `slurms/_job.slurm` | The one job template: offline HF, per-job compile caches under `/tmp` removed on exit, thread pools capped to the requested CPUs, GPU preflight, then `python -m runner.run --spec ...`, which records `run_info.json` and runs `training/__main__.py`. |
+| `slurms/gpu_preflight.py` | Stops the job unless exactly the requested number of CUDA devices is visible, each has at least 90% of the nominal memory (GRES sizes are in GB, torch reports GiB), and at least 90% of each is free. |
 
 **Safety rules for the shared node,** all enforced in code:
 - typed GPU, never `--mem`, finite `--time`;
@@ -194,21 +196,20 @@ All of these are backward compatible: existing configs, prompts and results repr
 | `policy/llm.py` | `VLLMPolicy(extra_engine_kwargs=...)`, e.g. `enable_lora`. `self.lora_request` is passed to `generate`; `None` means the base model, as before. |
 | `evaluation/run_episode.py` | `run_groups`: several env seeds × K rollouts in one lockstep loop, so all prompts go in one vLLM batch. `run_group` is now a wrapper around it, with the same results (tested). Steps record `info` when present. |
 | `runner/config.py` | `OBS_FORMATS` adds `full_grid` and `full_text`; `HISTORY_FORMATS` adds `none`; new `FULL_OBS_FORMATS`. `SlurmConfig` gets `gpu_type` (typed GRES), and `mem` may be `null` (omit `--mem`). |
-| `runner/run.py` | Creates full-observation envs for full formats. |
+| `runner/run.py` | Creates full-observation envs for full formats. (This code now lives in `evaluation/__main__.py`; `runner/run.py` became the one run file for every task.) |
 | `run.sh`, `slurms/resolve.py` | Typed GPU requests (`--gres=gpu:<type>:N`), `--mem` only when set, `sbatch --test-only` before anything is written. |
 | `slurms/_job.slurm` | `nvidia-smi` is informational only (a MIG UUID could otherwise abort the job under `set -e`); thread caps. |
 | `requirements.txt` | adds `peft==0.21.3` |
 
-### 3.5 Configs
-| Config | Purpose |
+### 3.5 Experiments
+| Experiment | Purpose |
 |---|---|
-| `configs/pickupdist_7b_baseline.json` | zero-shot 7B with `full_grid` (run with `./run.sh`) |
-| `configs/pickupdist_7b_text_baseline.json` | zero-shot 7B with `full_text` |
-| `configs/grpo/pickupdist_7b_pilot.json` | 6-iteration pilot (run v1 used `full_grid` and 2 iterations; see the git history) |
-| `configs/grpo/pickupdist_7b_distance.json` | main run, distance shaping (coef 0.5) |
-| `configs/grpo/pickupdist_7b_semantic.json` | main run, semantic shaping (coef 1.0) |
+| `experiments/pickupdist_7b_baseline.json` | zero-shot 7B with `full_grid` (task `evaluation`) |
+| `experiments/pickupdist_7b_text_baseline.json` | zero-shot 7B with `full_text` (task `evaluation`) |
+| `experiments/pickupdist_7b_grpo_pilot.json` | 6-iteration pilot (run v1 used `full_grid` and 2 iterations; see the git history) |
+| `experiments/pickupdist_7b_grpo.json` | the main runs: `distance` (coef 0.5), `semantic` (coef 1.0), and their seed-1 replicates |
 
-The two main configs are identical except for `shaping`, `shaping_coef`, `description` and `notes`. A test enforces this.
+These were `configs/grpo/pickupdist_7b_{pilot,distance,semantic}[_seed1].json` until 2026-11-20. The four main runs differ only in `shaping`, `shaping_coef` and `seed`; a test enforces this.
 
 ### 3.6 Tests (all CPU, `python -m pytest`, 92 tests)
 | File | Covers |
@@ -228,14 +229,16 @@ python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwe
 python -m pytest                                        # CPU tests
 
 ./run.sh pickupdist_7b_text_baseline                    # zero-shot baseline (1g.35gb slice, minutes)
-./train.sh pickupdist_7b_pilot --dry-run                # validate + show the sbatch command, submit nothing
-./train.sh pickupdist_7b_distance                       # ~2 h
-./train.sh pickupdist_7b_semantic --after <job id>      # starts when the first job ends
-./train.sh --resume results/grpo/<name>                 # if a run stopped on its time budget
-grep '^iter' results/grpo/<name>/slurm-*.out | tail      # progress: success, return, zero-signal groups, loss, EVAL
+./run.sh pickupdist_7b_grpo_pilot --dry-run             # validate + show the sbatch command, submit nothing
+./run.sh pickupdist_7b_grpo --only distance             # ~2 h -> results/pickupdist_7b_grpo/distance/
+./run.sh pickupdist_7b_grpo --only semantic --after-any <job id>   # starts when the first job ends
+./run.sh pickupdist_7b_grpo --only distance --resume    # if a run stopped on its time budget
+grep '^iter' results/pickupdist_7b_grpo/_jobs/job0_distance_*/slurm-*.out | tail   # progress: success, return, zero-signal groups, loss, EVAL
 ```
 
-**styx notes:**
+The four models in the results above were trained with the old `train.sh` and live in `results/grpo/pickupdist_7b_<run>/`.
+
+**styx notes** (encoded in `CLUSTERS` in `runner/config.py`; experiments for styx set `"cluster": "styx"`):
 - The only partition is `styx`.
 - GPUs are typed: `h200` (full card), `h200-3g.71gb` and `h200-1g.35gb` (MIG slices).
 - Never pass `--mem`; the node advertises 1 MB, so Slurm rejects it.
@@ -251,11 +254,11 @@ grep '^iter' results/grpo/<name>/slurm-*.out | tail      # progress: success, re
 - **Unit bug found by the safety check:** a "35gb" MIG slice reports 32.5 GiB. The preflight threshold is now 90% of the nominal size.
 
 ## 6. Next steps
-> **Update 2026-11-19:**
-> - The representation analysis and the seed-1 replicates are done; see **`docs/probing.md`**.
-> - Seed-1 training: distance 72%, semantic 88% (stopped itself at iteration 67, saturated).
-> - **The seed-0 probing difference between the rewards did not replicate.** Seed variance is as large as the reward effect.
-> - What replicates: GRPO rewrites only layers about 15–28, by a similar amount in every model.
+> **Update 2026-11-24:** the representation analysis is complete; see **`docs/probing.md`** and the auto-generated `results/report/REPORT.md`.
+> - We ran 28 runs: 5 seeds per reward, a 4× contrast, and a branching design with a sparse condition. **Neither distance vs semantic nor dense vs sparse leaves a consistent mark** on the representation; a training-stage positive control is detected.
+> - Large run-to-run differences come from **early training instability.** After the first update some runs nearly or completely stop using PICKUP; one identical-config rerun never recovered. Warm-started branches are stable and much more alike.
+> - GRPO's shared effect: the update lies in a common subspace, mostly the base model's dominant directions, and every model becomes invariant to irrelevant edits.
+> - New training options: `init_from` / `init_iteration` (branch from a checkpoint) and `sampling_seed_offset`. Their experiments: `experiments/pickupdist_7b_{grpo_seeds,grpo_strong,noise_floor,branching_warmup,branching}.json` (launched with the pre-run.sh `train.sh` chain of commit fea98e0; results in `results/grpo/`).
 
 1. **Representation analysis** (done for seed 0; see `docs/probing.md`):
    - Load each checkpoint on top of base Qwen-7B.
@@ -272,5 +275,5 @@ grep '^iter' results/grpo/<name>/slurm-*.out | tail      # progress: success, re
 | `9b14d58` | PickupDist 7B experiment: full observation, two dense rewards, GiGPO, LoRA weight sync, resumable training, `train.sh` + styx safety checks |
 | `279b417` | `full_text` observation, no-signal stop, GPU-size fix, text baseline and pilot v2 configs |
 | `d9a133e` | this document, plus the 8-hour time limit the main runs used |
-| `147f286` | probing pipeline (`analysis/`, `probe.sh`), seed-1 replicate configs |
-| (next commit) | harder semantic probes, cluster-bootstrap tests, `docs/probing.md` with results |
+| `147f286`, `87b3e19`, `21b15b9` | probing pipeline, harder probes + bootstrap, README figures |
+| (next commits) | seeds 2–4, strong contrast, noise floor, branching design, analyses (update subspace, perturbation, reward classifier, factorial comparison, report) |

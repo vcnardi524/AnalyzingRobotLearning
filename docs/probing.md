@@ -4,14 +4,17 @@
 - does the distance model encode spatial concepts more strongly;
 - does the semantic model encode object/mission matching more strongly?
 
-**Status (2026-11-19, updated after the seed-1 replicates):** two training seeds per reward have been probed.
+**Status (2026-11-24): final for this experiment set.** We probed 28 GRPO runs: 5 seeds per reward, a 4× stronger contrast, a branching design with shared warm-ups (distance / semantic / sparse × 2 sampling seeds × 2 families), and identical-config reruns. All runs were probed on the same 2,445 states.
 
-**Headline:**
-- **Robust:** GRPO changes only layers about 14–28; layers 0–13 stay at CKA about 0.99 with base, in all 4 models. Every model moves far from base in the late layers (CKA about 0.6–0.7).
-- **Not robust:** the seed-0 result (distance > semantic on `target_dir` and `opt_action`) does **not** replicate. In seed 1 the `target_dir` gap significantly **reverses** (−3.4 points), and other, different differences appear (§4).
-- **Why:** models trained with the same reward but different seeds differ as much as models trained with different rewards (late-layer CKA 0.57 / 0.81 vs 0.58–0.87). With two runs per reward, representation differences cannot be attributed to the reward.
+**Conclusions:**
+1. **The reward leaves no detectable, consistent mark on the representation.** This holds for distance vs semantic, for 4× stronger shaping, and for dense vs sparse. It holds across every measure: probes, CKA, RSA, update-subspace overlap, signature reliability, a held-out-seed classifier and perturbation sensitivity. A positive control (training stage) *is* detected by the same tests, so they have power (§7–8).
+2. **Run-to-run variation is large, and mostly comes from early training instability.** Identical configs give identical first rollouts, but after the first update some runs nearly or completely **forget the PICKUP action**, then recover (or not) along different paths. Runs that branch from a shared warm-up never collapse and are much more alike (late-layer CKA about 0.90 vs about 0.75) (§9).
+3. **GRPO produces a large, shared, reward-independent change:**
+   - every run's update lies in a common subspace, mostly the base model's own dominant directions (§5);
+   - early and middle layers get a constant offset, and layers 18+ are restructured;
+   - every model becomes invariant to task-irrelevant edits, with more selective decisions (§6).
 
-Sections 2–3 below are the seed-0 analysis as originally written. **Read them with §4 in mind.**
+Sections 2–4 are the original seed-0/seed-1 analysis. Its seed-0 "spatial signature" did not replicate (§4); later sections supersede it.
 ---
 
 ## 1. Method
@@ -51,16 +54,24 @@ The v2 concepts were added because `front_match` turned out to be trivially deco
 
 ### 1.5 Running it
 ```bash
-./probe.sh <tag>                                   # extract + probe + CKA -> results/probing/<tag>/ (~15 min, 3g.71gb)
-./probe.sh --reprobe results/probing/<tag>         # re-probe saved hidden states: v2 concepts + bootstrap (1g.35gb)
+./run.sh probing --only initial        # mode probe: extract + probe + CKA -> results/probing/initial/ (~15 min, 3g.71gb)
+./run.sh probing_v2 --only initial     # mode reprobe: v2 concepts + bootstrap on saved hidden states (1g.35gb)
+./run.sh probing_v2 --only seed_compare  # mode seed_compare: CKA across training seeds (CPU)
+./run.sh representation_controls --only update_subspace_main       # shared RL update (CPU; section 5)
+./run.sh representation_controls --only reward_signature_main      # held-out-seed classifier (CPU; section 7)
+./run.sh representation_controls --only stage_control_main         # its positive control
+./run.sh representation_controls --only perturb_main_strong        # edit sensitivity (GPU; section 6)
+./run.sh representation_controls --only compare_branching          # factorial comparison (CPU; also compare_main/strong/noise)
+./run.sh representation_controls --only report                     # -> REPORT.md from the compare runs
 ```
-- Outputs go to `results/probing/<tag>/` and are not in git:
+- These are analysis experiments (`experiments/probing.json`, `experiments/probing_v2.json`; settings in `analysis/config.py`). Until 2026-11-20 they ran through `./probe.sh`, which wrote the reprobe and seed-compare results into the probe directories (`results/probing/<tag>/results_v2.json`, `results/probing/seed_compare.json`); each now gets its own run directory under `results/probing_v2/`.
+- Probe outputs go to `results/probing/<run>/` and are not in git:
   - `states.jsonl`;
   - `hidden/<model>.npy`: (2445, 29, 3584) float16, about 0.5 GB each;
   - `results.json` and `results_v2.json`;
   - figures.
 - The saved hidden states let new probes run without loading any model.
-- `probe.sh` has the same safety checks as `train.sh`.
+- Analysis jobs go through `run.sh` with the same safety checks as every other job.
 - Tests: `tests/test_probing.py` checks that:
   - labels match the true env state;
   - probes recover a planted signal and score near 0 on noise;
@@ -78,7 +89,7 @@ The v2 concepts were added because `front_match` turned out to be trivially deco
 | 0–13 | 0.99 | 0.99 | 0.98 |
 | 18–28 | **0.63** | **0.66** | **0.80** |
 
-- **GRPO left layers 0–13 essentially untouched.** All of the change is in layers 14–28, with a sharp transition around layers 15–17.
+- **GRPO left layers 0–13 essentially untouched** *(as seen by CKA; §5 shows these layers do get a constant, state-independent offset, which CKA ignores)*. All of the change is in layers 14–28, with a sharp transition around layers 15–17.
 - **In the late layers the two models differ from each other** (CKA 0.80), but less than each differs from base (about 0.65). Most of the change is shared, i.e. learning the task, with a reward-specific part on top.
 - **That reward-specific part grew with training.** Late-layer CKA between distance and semantic was about 0.90 at iteration 12 and about 0.80 at iteration 80.
 
@@ -109,7 +120,7 @@ Figures: `probes_by_layer_iter80.png`, `probes_by_layer_iter12.png`, `probes_ove
 
 ## 3. Results: v2 (harder semantic probes + significance)
 
-`results/probing/initial/results_v2.json`, from `./probe.sh --reprobe results/probing/initial` (3.5 minutes on a 1g.35gb slice).
+`results/probing/initial/results_v2.json`, from the old `./probe.sh --reprobe results/probing/initial`, now `./run.sh probing_v2 --only initial` (3.5 minutes on a 1g.35gb slice).
 
 ### 3.1 The harder semantic concepts, averaged over layers 19–28
 | Concept (n_test, trivial baseline) | base | distance 4 → 12 → 32 → 80 | semantic 4 → 12 → 32 → 80 |
@@ -159,7 +170,7 @@ Figures: `probes_v2_by_layer.png` (curves for all 9 concepts), `probes_v2_differ
 ## 4. Replication with a second training seed (`results/probing/seed1`)
 
 **Setup.**
-- Seed-1 replicates of both runs (`configs/grpo/pickupdist_7b_{distance,semantic}_seed1.json`) are identical to seed 0 except the seed, which changes the training rooms, the sampling, and the LoRA initialization.
+- Seed-1 replicates of both runs (`distance_seed1` and `semantic_seed1` in `experiments/pickupdist_7b_grpo.json`) are identical to seed 0 except the seed, which changes the training rooms, the sampling, and the LoRA initialization.
 - **Training:**
   - distance_seed1 finished 80 iterations, plateauing at **72%** greedy success (seed 0: 86%).
   - semantic_seed1 reached **88%** at iteration 64, then stopped itself at iteration 67: it was saturated, and every group had identical returns for 3 iterations in a row.
@@ -201,17 +212,98 @@ Linear CKA between the final checkpoints, mean over layers 18–28:
 2. Its **size**: late-layer CKA with base is about 0.62–0.68 for every model.
 3. `facing` (control) stays at about 1.0, and `front_match` stays at ceiling everywhere. The probes behave sensibly; it's the between-model differences that don't replicate.
 
-## 5. Caveats
-- **Two training runs per reward.** That's enough to show the seed-0 difference doesn't replicate (§4), but not enough to estimate a reward effect. Cluster-bootstrap CIs cover probe-test noise within one pair of models, *not* run-to-run variation, which §4.2 shows is large.
+## 5. Experiment 1: what the RL update looks like (`analysis/update_subspace.py`)
+For each run, the **update** is D = H_run − H_base on the 2,445 probe states (10 main runs, iteration 32).
+
+| Layer | Constant shift ÷ ‖mean base‖ | Overlap of runs' top-16 update directions (chance 0.0045) | Update variance in base's top 64 of 3,584 directions (chance 0.018) | Overlap(update top-16, base top-16) |
+|---|---|---|---|---|
+| 13 | 0.13 | 0.45 | 0.50 | 0.27 |
+| 19 | 0.20 | 0.51 | 0.62 | 0.47 |
+| 24 | 0.42 | 0.60 | 0.66 | 0.64 |
+| 28 | 0.50 | 0.64 | 0.72 | 0.68 |
+
+- **Every run's update falls in a common subspace,** whatever the reward and seed: about 130× chance overlap. A subspace learned from the *other* runs explains 55–61% of a held-out run's update, against 72–78% for the run's own top-16.
+- **The update re-weights directions the base model already uses most.** About 2/3 of the update variance lies in the base's 64 highest-variance directions out of 3,584. GRPO with LoRA reshapes existing axes; it doesn't create new ones.
+- **Correction to §2.1:** early and middle layers are *not* untouched. Every run adds a **state-independent offset** there, growing with depth. CKA can't see it because CKA removes the mean. The state-dependent restructuring starts around layer 18, which is where the state information arrives at the decision token: base spread per state jumps from about 2.6 at layer 16 to about 47 at layer 24.
+- **Content:** the shared 16-dimensional update subspace decodes decision variables (front object is the target 0.97, target closer 0.83, best action 0.76). That's about the same as the base model's own top-16 directions, consistent with "amplify existing directions".
+
+## 6. Experiment 5: what each model reacts to (`analysis/perturb.py`)
+400 held-out states, each with 4 controlled edits re-simulated in the environment: move the target, move a distractor, recolor a distractor (still non-matching), and rewrite the mission to name another object. We measure the representation change (layers 19–28, relative to unrelated-state distance) and the greedy action change, for base plus all runs at iteration 32.
+
+| Edit | Representation change: base → trained mean | Action change: base → trained mean |
+|---|---|---|
+| move the target (relevant) | 0.76 → 0.70 | 0.47 → 0.54 |
+| rewrite the mission (relevant) | 0.93 → 0.88 | 0.56 → 0.64 |
+| move a distractor | 0.42 → 0.32 | 0.16 → 0.10 |
+| recolor a distractor (irrelevant) | 0.17 → 0.10 | 0.07 → 0.02 |
+
+| Edit | P(action changes \| optimal action changed), base → trained | P(action changes \| optimal action same), base → trained |
+|---|---|---|
+| move the target | 0.66 → 0.84 | 0.30 → 0.25 |
+| rewrite the mission | 0.72 → 0.88 | 0.43 → 0.32 |
+| move a distractor | 0.20 → 0.45 | 0.16 → 0.05 |
+
+- **Every trained model becomes invariant to irrelevant edits** (16/16 below base on both recolor and distractor moves) and reacts *selectively* to relevant ones.
+- The representation is slightly *less* sensitive overall, while the action is *more* responsive. RL compresses the representation and sharpens what drives the decision.
+- **No reward effect:** distance vs semantic permutation p = 0.52–0.98 for every edit and measure. The strong and branching runs show the same pattern.
+
+## 7. Held-out-seed reward classifier (`analysis/reward_signature.py`)
+A linear classifier predicts the reward from each state's update D, trained on 4 seeds and tested on the held-out seed (10 main runs, iteration 32).
+
+| Label | Layer 13 | Layer 19 | Layer 24 | Layer 28 | Runs right (layer 24) | p (min 1/31) |
+|---|---|---|---|---|---|---|
+| reward (distance vs semantic) | 0.39 | 0.32 | 0.39 | 0.38 | 4/10 | 0.68–0.87 |
+| **training stage** (iteration 4 vs 32): positive control | 0.82 | 0.86 | 0.86 | 0.86 | **18/20** | **0.032** |
+
+The test detects the cross-seed stage signature in almost every held-out run, and finds nothing for the reward. On the strong-contrast runs, reward accuracy is 0.28–0.50 at layers 19–28. Layer 13 got 5/6 right, but p = 0.14, the minimum possible with 3 seeds.
+
+## 8. Controlled designs and the factorial comparison (`analysis/compare.py`, report: `results/report/REPORT.md`)
+For each design: pairwise similarity from three angles (CKA; RSA = which states a model treats as similar; update-subspace overlap), grouped by which factors differ, plus **signature reliability**. A signature is the run-averaged difference between two levels of a factor, and reliability is whether independent halves of the units agree. Permutation tests are within families; the positive control is the training-stage signature.
+
+| Design | Factor | Reliability (layer 24) | p | Same-level vs different-level CKA | Stage control |
+|---|---|---|---|---|---|
+| Main: 5 seeds × 2 rewards | reward | −0.18 | 0.68 | 0.752 vs 0.773 (p 0.88) | reliability 0.32 (classifier: 0.86, p 0.032) |
+| Strong: 3 seeds × 2 rewards, 4× shaping | reward | −0.04 | 0.43 | 0.819 vs 0.852 (p 0.75) | 0.89 (p 0.14 = min) |
+| **Branching:** 2 warm-ups × {distance, semantic, sparse} × 2 sampling seeds | reward | −0.28 | 0.87 | 0.894 vs 0.895 (p 0.67) | 0.66 (p 0.067) |
+| | **dense vs sparse** | −0.08 | 0.47 | 0.899 vs 0.899 (p 0.38) | |
+
+**The branching design is the cleanest test.** Within a family, branches share the warm-up weights, the optimizer state and the training rooms:
+- pairs differing **only in sampling seed**: CKA 0.905, RSA 0.855;
+- pairs differing **only in reward**: CKA 0.890, RSA 0.845.
+
+The reward changes the representation no more than re-rolling the sampling does. Probe-score effects: 0 of 18 tests significant. **Behavior:** sparse branches reach 76–92% eval and dense ones 76–88%. Dense shaping isn't needed for this task.
+
+**Noise floor (identical-config reruns of seed 2):** the first rollouts are identical to the originals, but the runs diverge after one update (§9). The semantic rerun collapsed and never recovered (0% eval), so the noise-floor similarity numbers in REPORT.md include a broken policy and **should not be used as a noise floor**. The distance pair (CKA about 0.84 at iteration 32, just after it recovered) is the usable one.
+
+## 9. Why runs differ so much: early training instability
+Identical configs produce identical iteration-1 rollouts: success 0.406 in the original and the rerun, near-identical loss. The **first update** then sometimes destroys the PICKUP action:
+
+| Run | Success: iteration 1 → worst early | PICKUP actions at the worst point | Outcome |
+|---|---|---|---|
+| distance_seed2_rep | 0.41 → **0.00** (iterations 2–24) | 0 | recovered at about iteration 32 (final 86%) |
+| semantic_seed2_rep | 0.41 → **0.00** | 0 | **never recovered** (0% eval at all 80 iterations): its shaping gives no reward for the correct pickup |
+| semantic_strong_seed2 | 0.41 → **0.00** (iteration 3) | 0 | recovered (final 88%) |
+| semantic_seed2 (original) | 0.41 → 0.06 (iteration 4) | 4 | recovered by iteration 8 |
+| most other main runs | dip at iterations 2–4 | 17–49 | recovered |
+| **all 12 branch runs** (warm-started) | never below 0.62 | ≥ 41 | stable |
+
+- Most of the run-to-run variance in §4 comes from **different paths through this fragile early phase**: how close each run comes to forgetting PICKUP, and how it relearns it.
+- **Warm-starting removes it.** Branch runs are far more alike than main runs (CKA about 0.90 vs about 0.75), and even then the reward adds nothing beyond sampling noise.
+- **Likely cause:** too large a first update (lr 2e-5, rank-64 LoRA on all layers, no KL penalty), with sparse early signal for the rare PICKUP action.
+
+## 10. Caveats
+- **Scope:** one task (PickupDist), one model (Qwen2.5-7B with LoRA), the decision-token representation, and these reward families. "No consistent reward effect" means no effect larger than run-to-run variation was detected. Small effects (a few probe points) can't be excluded.
+- **Within-pair CIs vs run variation:** the cluster-bootstrap CIs in §3–4 cover probe-test noise within one pair of models, not run-to-run variation. The run-level tests in §7–8 are the ones that address the reward question.
+- **Invalid outputs were trained on.** All 28 runs here used `invalid_attempts: episode_advantage`, the default at the time: unparseable outputs got the step's advantage, which can reinforce them in successful episodes. The default is now `drop` (see Victor's 2026-11-20 change). Invalid outputs were about 1% of attempts, so the conclusions are unlikely to change. The experiment files pin the old value so they reproduce these runs exactly.
 - **Linear decodability isn't usage.** A probe shows that information is linearly present, not that the policy relies on it. Causal tests (ablating or steering along probe directions) are a later step.
 - **Late checkpoints are post-convergence.** Training success plateaued around iteration 24–32, so the final checkpoints (80 / 64) reflect drift after convergence as well as learning. Final policies also differ in quality (72–88%).
 - **The text observation gives relative offsets** ("2 steps ahead, 1 step to your left"). So `target_dir` is partly computable from surface text: the model has to find the nearest target and read its offset.
 
-## 6. Next steps (revised after §4)
-1. **More seeds per reward** (e.g. 4–5 each; about 1–2 GPU-hours per run). Test the reward effect *across runs*: compare per-run probe scores between the two groups, rather than bootstrapping within one pair.
-2. **A stronger reward contrast,** so the reward effect can exceed seed variance. Options:
-   - a larger shaping coefficient;
-   - dense reward only, without the shared sparse success reward;
-   - shaping that conflicts more (e.g. reward facing distractors in the semantic run).
-3. **Compare at matched performance.** distance_s1 is a weaker policy; probing at checkpoints with equal eval success removes that confound.
-4. **The grid observation,** where the model must compute positions itself (needs a warm start; see the GRPO doc).
+## 11. Next steps
+1. **Stabilize early training** (lower learning rate, a small KL penalty, or always warm-start), then re-run the reward comparison. With stable training, seed variance should drop, and a small reward effect, if one exists, becomes detectable.
+2. **Rewards that force different *behavior*** (e.g. a turn penalty vs a step penalty, or inspect-all-objects vs go-direct). Our rewards all converge to the same strategy.
+3. **Other angles:**
+   - model stitching (are runs functionally equivalent up to a linear map?);
+   - causal erasure/steering along the shared update directions;
+   - other token positions.
+4. **Full fine-tuning instead of LoRA,** to test whether "re-weight existing directions" is a LoRA property.

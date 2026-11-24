@@ -1,0 +1,92 @@
+{
+  "description": "Smoke test across Qwen2.5-Instruct sizes (1.5B / 3B / 7B, fp16, one V100 each): greedy act + CoT episode and a K=4 sampled group on seed 0",
+  "notes": "Same three runs as configs/smoke.json, repeated per model size; only model.id changes. Prompt v2 / encoder v2 (north-up grid). Single seed, so this is a sanity check of scale, not a measurement; use baseline_v1-style seeds 0-19 for that.",
+  "task": "evaluation",
+  "seed": 0,
+  "env": {
+    "id": "BabyAI-GoToRedBallNoDists-v0",
+    "obs_format": "grid",
+    "max_steps": 64
+  },
+  "slurm": {
+    "partition": "gpu",
+    "gpus": 1,
+    "cpus": 8,
+    "mem": "48G",
+    "time": "0:30:00"
+  },
+  "runs": [
+    {
+      "name": "q1p5b_act_1ep",
+      "seeds": "0",
+      "model": {
+        "id": "Qwen/Qwen2.5-1.5B-Instruct"
+      }
+    },
+    {
+      "name": "q1p5b_cot_1ep",
+      "seeds": "0",
+      "reasoning": true,
+      "model": {
+        "id": "Qwen/Qwen2.5-1.5B-Instruct"
+      }
+    },
+    {
+      "name": "q1p5b_group_k4",
+      "seeds": "0",
+      "k": 4,
+      "temperature": 1.0,
+      "model": {
+        "id": "Qwen/Qwen2.5-1.5B-Instruct"
+      }
+    },
+    {
+      "name": "q3b_act_1ep",
+      "seeds": "0",
+      "model": {
+        "id": "Qwen/Qwen2.5-3B-Instruct"
+      }
+    },
+    {
+      "name": "q3b_cot_1ep",
+      "seeds": "0",
+      "reasoning": true,
+      "model": {
+        "id": "Qwen/Qwen2.5-3B-Instruct"
+      }
+    },
+    {
+      "name": "q3b_group_k4",
+      "seeds": "0",
+      "k": 4,
+      "temperature": 1.0,
+      "model": {
+        "id": "Qwen/Qwen2.5-3B-Instruct"
+      }
+    },
+    {
+      "name": "q7b_act_1ep",
+      "seeds": "0",
+      "model": {
+        "id": "Qwen/Qwen2.5-7B-Instruct"
+      }
+    },
+    {
+      "name": "q7b_cot_1ep",
+      "seeds": "0",
+      "reasoning": true,
+      "model": {
+        "id": "Qwen/Qwen2.5-7B-Instruct"
+      }
+    },
+    {
+      "name": "q7b_group_k4",
+      "seeds": "0",
+      "k": 4,
+      "temperature": 1.0,
+      "model": {
+        "id": "Qwen/Qwen2.5-7B-Instruct"
+      }
+    }
+  ]
+}

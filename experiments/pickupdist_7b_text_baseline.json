@@ -1,0 +1,47 @@
+{
+  "description": "Zero-shot Qwen2.5-7B on fully observed PickupDist with the TEXT observation (full_text, no history): greedy eval seeds + K=8 groups",
+  "notes": "Same as pickupdist_7b_baseline (full_grid: 0% success, 94% of steps bumping into walls) but with obs_format full_text, the format the GRPO runs now use. act_greedy = their iteration-0 eval protocol.",
+  "task": "evaluation",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "backend": "vllm",
+    "dtype": "bfloat16",
+    "max_model_len": 2048,
+    "gpu_memory_utilization": 0.85
+  },
+  "env": {
+    "id": "BabyAI-PickupDist-v0",
+    "obs_format": "full_text",
+    "history_format": "none",
+    "max_steps": 49,
+    "allowed_actions": [
+      "TURN_LEFT",
+      "TURN_RIGHT",
+      "MOVE_FORWARD",
+      "PICKUP",
+      "DROP"
+    ]
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 1,
+    "gpu_type": "h200-1g.35gb",
+    "cpus": 8,
+    "mem": null,
+    "time": "0:45:00"
+  },
+  "runs": [
+    {
+      "name": "act_greedy",
+      "seeds": "0-49"
+    },
+    {
+      "name": "groups_k8",
+      "seeds": "100000-100007",
+      "k": 8,
+      "temperature": 1.0
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "description": "GRPO LoRA r64 on Qwen2.5-3B (pod, fp16), PickupDist: full view x {distance, semantic} + partial view x distance, 3 seeds",
+  "notes": "Same GRPO settings as experiments/pickupdist_7b_grpo.json (LoRA r64, 8 seeds x K=8 per iteration, 80 iterations, kl 0), on pod's V100s, so float16. Two views: FULL (full_text: the whole room as a list) with NO history, exactly the 7B prompt (the state is complete, so past actions add nothing, may distract a small model, and the probe inputs in analysis/probe_data.py have no history either) and GiGPO, trained once with each dense reward (distance coef 0.5, semantic coef 1.0); PARTIAL (text: the 7x7 view ahead) with the full history of (view, action) pairs and episode-level GRPO (a partial view is not the state, so GiGPO's grouping does not apply), distance reward only. 3 seeds per condition (the 7B probing found seed variation as large as the reward effect). Differences from the 7B runs: float16 (no bf16 on V100), invalid_attempts=drop. Time limits are guesses until the pilot (pickupdist_small_grpo_pilot) has measured iteration times; runs stop resumably 30 min before the limit (continue with --only <run> --resume).",
+  "task": "training",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-3B-Instruct",
+    "backend": "vllm",
+    "dtype": "float16",
+    "max_model_len": 8192
+  },
+  "env": {
+    "id": "BabyAI-PickupDist-v0",
+    "obs_format": "full_text",
+    "history_format": "none",
+    "history_len": null,
+    "max_steps": 49,
+    "allowed_actions": [
+      "TURN_LEFT",
+      "TURN_RIGHT",
+      "MOVE_FORWARD",
+      "PICKUP",
+      "DROP"
+    ]
+  },
+  "grpo": {
+    "iterations": 80,
+    "seeds_per_iteration": 8,
+    "k": 8,
+    "reasoning": false,
+    "reward": "shaped",
+    "advantage_mode": "gigpo",
+    "step_gamma": 0.95,
+    "step_weight": 1.0,
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "learning_rate": 2e-05,
+    "kl_coef": 0.0,
+    "minibatch_size": 128,
+    "micro_batch_size": 8,
+    "eval_seeds": "0-49",
+    "checkpoint_schedule": "0,1,2,4,8,12,16,24,32,48,64,80"
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "gpu",
+    "gpus": 1,
+    "gpu_type": null,
+    "cpus": 6,
+    "mem": "48G",
+    "time": "12:00:00"
+  },
+  "runs": [
+    {
+      "name": "full_distance_s0",
+      "seed": 0,
+      "grpo": {
+        "shaping": "distance",
+        "shaping_coef": 0.5
+      }
+    },
+    {
+      "name": "full_semantic_s0",
+      "seed": 0,
+      "grpo": {
+        "shaping": "semantic",
+        "shaping_coef": 1.0
+      }
+    },
+    {
+      "name": "partial_distance_s0",
+      "seed": 0,
+      "env": {
+        "obs_format": "text",
+        "history_format": "pairs"
+      },
+      "grpo": {
+        "advantage_mode": "episode",
+        "shaping": "distance",
+        "shaping_coef": 0.5,
+        "micro_batch_size": 4
+      },
+      "slurm": {
+        "time": "2-00:00:00"
+      }
+    },
+    {
+      "name": "full_distance_s1",
+      "seed": 1,
+      "grpo": {
+        "shaping": "distance",
+        "shaping_coef": 0.5
+      }
+    },
+    {
+      "name": "full_semantic_s1",
+      "seed": 1,
+      "grpo": {
+        "shaping": "semantic",
+        "shaping_coef": 1.0
+      }
+    },
+    {
+      "name": "partial_distance_s1",
+      "seed": 1,
+      "env": {
+        "obs_format": "text",
+        "history_format": "pairs"
+      },
+      "grpo": {
+        "advantage_mode": "episode",
+        "shaping": "distance",
+        "shaping_coef": 0.5,
+        "micro_batch_size": 4
+      },
+      "slurm": {
+        "time": "2-00:00:00"
+      }
+    },
+    {
+      "name": "full_distance_s2",
+      "seed": 2,
+      "grpo": {
+        "shaping": "distance",
+        "shaping_coef": 0.5
+      }
+    },
+    {
+      "name": "full_semantic_s2",
+      "seed": 2,
+      "grpo": {
+        "shaping": "semantic",
+        "shaping_coef": 1.0
+      }
+    },
+    {
+      "name": "partial_distance_s2",
+      "seed": 2,
+      "env": {
+        "obs_format": "text",
+        "history_format": "pairs"
+      },
+      "grpo": {
+        "advantage_mode": "episode",
+        "shaping": "distance",
+        "shaping_coef": 0.5,
+        "micro_batch_size": 4
+      },
+      "slurm": {
+        "time": "2-00:00:00"
+      }
+    }
+  ]
+}

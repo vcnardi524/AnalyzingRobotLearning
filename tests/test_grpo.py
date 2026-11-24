@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from runner.config import ConfigError
-from training import config as TC
+from training import config as TC  # noqa: F401
 from training.advantages import assign_advantages, group_advantages
 from training.samples import build_samples
 
@@ -45,12 +45,24 @@ def test_assign_advantages_is_per_group():
 def test_build_samples_attempts_and_zero_advantage():
     trajs = [_traj("a", 0, True, 1.0, attempts_per_step=[(False, True), (True,)]),
              _traj("a", 1, False, 0.0)]
-    samples = build_samples(trajs, [1.0, 0.0])
+    samples = build_samples(trajs, [1.0, 0.0], invalid_attempts="episode_advantage")
     assert len(samples) == 3  # 2 attempts at step 0 + 1 at step 1; zero-advantage traj dropped
     assert [(s.t, s.attempt, s.parse_ok) for s in samples] == [(0, 0, False), (0, 1, True), (1, 0, True)]
     assert samples[0].completion_token_ids == [20, 99] and samples[0].old_logprobs == [-0.1, -0.2]
     assert len(build_samples(trajs, [1.0, 0.0], invalid_attempts="drop")) == 2
-    assert len(build_samples(trajs, [1.0, 0.0], drop_zero_advantage=False)) == 4
+    assert len(build_samples(trajs, [1.0, 0.0], invalid_attempts="episode_advantage",
+                             drop_zero_advantage=False)) == 4
+
+
+def test_invalid_attempts_are_dropped_by_default():
+    # successful episode: the malformed output at step 0 must NOT be trained (it would be reinforced);
+    # the valid retry right after it still is
+    trajs = [_traj("a", 0, True, 1.0, attempts_per_step=[(False, True), (True,)]),
+             _traj("a", 1, False, 0.0, attempts_per_step=[(False, True)])]
+    samples = build_samples(trajs, [1.0, -1.0])
+    assert all(s.parse_ok for s in samples)
+    assert [(s.rollout_idx, s.t, s.attempt) for s in samples] == [(0, 0, 1), (0, 1, 0), (1, 0, 1)]
+    assert TC.GRPOConfig().invalid_attempts == "drop"
 
 
 def test_build_samples_rejects_trajectories_without_tokens():
@@ -60,22 +72,35 @@ def test_build_samples_rejects_trajectories_without_tokens():
         build_samples([t], [1.0])
 
 
-# ---------------------------------------------------------------- config
+# ---------------------------------------------------------------- config (experiments/pickupdist_7b_grpo.json)
+def _load(path):
+    import sys
+    sys.path.insert(0, str(ROOT / "slurms"))
+    import resolve
+    return resolve.load(path)
+
+
 def test_example_config_validates():
-    for name, shaping in (("pickupdist_7b_distance", "distance"), ("pickupdist_7b_semantic", "semantic")):
-        model, env, grpo, slurm, seed, _ = TC.load(ROOT / "configs" / "grpo" / f"{name}.json")
-        assert grpo.shaping == shaping and grpo.advantage_mode == "gigpo" and env.obs_format == "full_text"
-        assert model.id == "Qwen/Qwen2.5-7B-Instruct" and slurm.mem is None and seed == 0
+    _, task, runs = _load(ROOT / "experiments" / "pickupdist_7b_grpo.json")
+    assert task == "training" and [r["name"] for r in runs] == ["distance", "semantic", "distance_seed1", "semantic_seed1"]
+    for r in runs:
+        model, env, grpo, slurm = r["model"], r["env"], r["grpo"], r["slurm"]
+        assert grpo.shaping == r["name"].split("_")[0] and grpo.advantage_mode == "gigpo" and env.obs_format == "full_text"
+        assert model.id == "Qwen/Qwen2.5-7B-Instruct" and slurm.cluster == "styx" and slurm.mem is None
+        assert r["seed"] == (1 if r["name"].endswith("seed1") else 0)
         assert 0 in grpo.checkpoints() and grpo.iterations in grpo.checkpoints()
+        assert grpo.invalid_attempts == "drop"
 
 
-def test_two_runs_differ_only_in_shaping():
-    a = json.loads((ROOT / "configs" / "grpo" / "pickupdist_7b_distance.json").read_text())
-    b = json.loads((ROOT / "configs" / "grpo" / "pickupdist_7b_semantic.json").read_text())
-    for cfg in (a, b):
-        cfg.pop("description"), cfg.pop("notes")
-        cfg["grpo"].pop("shaping"), cfg["grpo"].pop("shaping_coef")
-    assert a == b
+def test_runs_differ_only_in_shaping_and_seed():
+    from dataclasses import asdict
+    _, _, runs = _load(ROOT / "experiments" / "pickupdist_7b_grpo.json")
+    flat = []
+    for r in runs:
+        g = asdict(r["grpo"])
+        g.pop("shaping"), g.pop("shaping_coef")
+        flat.append((asdict(r["model"]), asdict(r["env"]), g, asdict(r["slurm"])))
+    assert all(f == flat[0] for f in flat)
 
 
 @pytest.mark.parametrize("grpo,needle", [
@@ -85,10 +110,12 @@ def test_two_runs_differ_only_in_shaping():
     ({"clip_epsilon": 0.2}, "unknown key"),
 ])
 def test_bad_configs_rejected(tmp_path, grpo, needle):
+    cfg = json.loads((ROOT / "experiments" / "pickupdist_7b_grpo.json").read_text())
+    cfg["grpo"].update(grpo)
     p = tmp_path / "c.json"
-    p.write_text('{"seed": 0, "grpo": %s}' % json.dumps(grpo))
+    p.write_text(json.dumps(cfg))
     with pytest.raises(ConfigError, match=needle):
-        TC.load(p)
+        _load(p)
 
 
 # ---------------------------------------------------------------- loss / batching (torch)

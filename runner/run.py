@@ -1,49 +1,52 @@
-"""Run experiments: load a model once, play every seed x K rollouts of each run, save the results.
+"""The one run file. Every experiment -- evaluation, GRPO training, probing -- goes through here.
 
-Two ways in:
+    ./run.sh <experiment>   validates experiments/<experiment>.json, writes one job spec per Slurm job
+                            (results/<experiment>/_jobs/<job>_<time>/spec.json: every setting resolved,
+                            one entry per run), and the job runs
 
-  # ad-hoc (debugging): one run from command-line flags, written to runs/<timestamp>_<tag>/
-  python -m runner.run --model-backend hf --model-device cpu --seeds 0 --env-max-steps 20
-  python -m runner.run --seeds 0-3 --k 8 --temperature 1.0 --reasoning
-  python -m runner.run --help          # every setting, generated from runner/config.py
+    python -m runner.run --spec results/<experiment>/_jobs/<job>_<time>/spec.json
 
-  # versioned: ./run.sh <config> writes a job spec and the Slurm job calls
-  python -m runner.run --job-spec results/<experiment>/_jobs/<job>/spec.json
+What this file does, in order:
+  1. unpack the spec: the task, the resolved settings, one entry (and results directory) per run;
+  2. record the run: <run_dir>/run_info.json gets one entry per job attempt (spec, host, GPU, Slurm job,
+     package versions, git), written BEFORE the task starts and completed with the exit code and duration
+     when it ends, so a crash or a time-limit kill still leaves a record;
+  3. find the task package: <task>/__init__.py and <task>/__main__.py must exist (evaluation/, training/,
+     analysis/), and __main__.py must define run_job(spec) -> exit code;
+  4. run it, and exit with its exit code (0 = everything ran; otherwise see the task's __main__.py).
 
-Every run directory gets config.json (all settings, versions, git), episodes.jsonl and metrics.json.
-A job runs its runs in order on ONE loaded model; a failing run writes error.txt and the job moves
-on. The exit code of a job is the number of failed runs.
+Each task package can also be run directly for debugging (python -m evaluation --help, or
+python -m <task> --spec <spec.json>); only this file records run_info.json.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib
+import importlib.util
 import json
 import os
-import random
+import platform
+import socket
 import subprocess
 import sys
 import time
-import traceback
-import warnings
-from dataclasses import asdict
+from datetime import datetime, timezone
 from importlib.metadata import version
+from pathlib import Path
 
-warnings.filterwarnings("ignore", message=".*Overriding environment.*")
+from runner.config import TASKS
 
-from environments.minigrid_wrapper import MiniGridEnv  # noqa: E402
-from environments.observation_encoder import ENCODER_VERSION  # noqa: E402
-from evaluation.metrics import compute_metrics, format_summary  # noqa: E402
-from evaluation.run_episode import EpisodeConfig, run_group, save_episodes  # noqa: E402
-from policy.llm import GenConfig, HFPolicy, RandomPolicy, VLLMPolicy  # noqa: E402
-from policy.prompt import PROMPT_VERSION  # noqa: E402
-from runner import config as C  # noqa: E402
+REPO = Path(__file__).resolve().parent.parent
+PACKAGES = ("minigrid", "gymnasium", "numpy", "torch", "transformers", "vllm", "peft")
 
 
+# ---------------------------------------------------------------- run information
 def git_info() -> dict:
+    """Commit + whether tracked files differ. GPU nodes may have no git; run.sh also records git.txt at submit."""
     def run(*cmd):
         try:
-            return subprocess.check_output(cmd, stderr=subprocess.DEVNULL, text=True).strip()
+            return subprocess.check_output(cmd, stderr=subprocess.DEVNULL, text=True, cwd=REPO).strip()
         except Exception:
             return None
     return {"commit": run("git", "rev-parse", "HEAD"), "dirty": bool(run("git", "status", "--porcelain"))}
@@ -51,7 +54,7 @@ def git_info() -> dict:
 
 def package_versions() -> dict:
     out = {"python": sys.version.split()[0]}
-    for pkg in ("minigrid", "gymnasium", "torch", "transformers", "vllm"):
+    for pkg in PACKAGES:
         try:
             out[pkg] = version(pkg)
         except Exception:
@@ -59,130 +62,103 @@ def package_versions() -> dict:
     return out
 
 
-def gen_config(run: C.RunConfig) -> GenConfig:
-    return GenConfig(run.temperature, run.top_p, run.max_new_tokens, run.reasoning)
+def gpu_info() -> str | None:
+    try:
+        return subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"],
+                              capture_output=True, text=True, timeout=10).stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
-def episode_config(env: C.EnvConfig, run: C.RunConfig) -> EpisodeConfig:
-    return EpisodeConfig(max_steps=env.max_steps, history_len=env.history_len, max_retries=env.max_retries,
-                         allowed_actions=tuple(env.allowed_actions), reasoning=run.reasoning,
-                         obs_format=env.obs_format, history_format=env.history_format)
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def make_policy(model: C.ModelConfig, run: C.RunConfig):
-    """The expensive part (model load). Depends only on ModelConfig, so runs can share it."""
-    if model.backend == "vllm":
-        return VLLMPolicy(model.id, gen_config(run), dtype=model.dtype, revision=model.revision,
-                          gpu_memory_utilization=model.gpu_memory_utilization,
-                          max_model_len=model.max_model_len, seed=run.seed)
-    if model.backend == "hf":
-        return HFPolicy(model.id, gen_config(run), device=model.device, dtype=model.dtype, revision=model.revision)
-    return RandomPolicy(C.ALL_ACTIONS)
-
-
-def run_one(name: str, model: C.ModelConfig, env: C.EnvConfig, run: C.RunConfig, run_dir: str, policy) -> dict:
-    """One run: every env seed x K rollouts, written to run_dir."""
-    random.seed(run.seed)
-    seeds = C.parse_seeds(run.seeds)
-    if model.backend == "random":
-        policy = RandomPolicy(tuple(env.allowed_actions))
-    else:
-        policy.gen = gen_config(run)  # per-run sampling / CoT settings on a shared engine
-    ep_cfg = episode_config(env, run)
-
-    os.makedirs(run_dir, exist_ok=True)
-    if os.path.exists(os.path.join(run_dir, "episodes.jsonl")):
-        raise FileExistsError(f"{run_dir} already has episodes.jsonl; results are never overwritten")
-    record = {
-        "name": name,
-        "model": asdict(model), "env": asdict(env), "run": asdict(run),
-        "seeds": seeds,
-        "policy": policy.describe(),
-        "episode_config": asdict(ep_cfg),
-        "prompt_version": PROMPT_VERSION,
-        "encoder_version": ENCODER_VERSION,
-        "versions": package_versions(),
-        "git": git_info(),
-    }
-    with open(os.path.join(run_dir, "config.json"), "w") as f:
-        json.dump(record, f, indent=2)
-
-    episodes_path = os.path.join(run_dir, "episodes.jsonl")
-    all_trajs = []
-    t0 = time.perf_counter()
-    for seed in seeds:
-        trajs = run_group(lambda: MiniGridEnv(env.id, full_obs=env.obs_format in C.FULL_OBS_FORMATS), policy, env_seed=seed, k=run.k, cfg=ep_cfg,
-                          sample_seed_base=run.seed + 1000 * seed, group_id=f"seed{seed}")
-        save_episodes(episodes_path, trajs)
-        all_trajs.extend(trajs)
-        for t in trajs:
-            s = t["summary"]
-            print(f"seed {seed} rollout {t['meta']['rollout_idx']}: {s['termination_reason']:<19} "
-                  f"len={s['length']:<3} reward={s['total_reward']:.3f} invalid={s['invalid_count']} "
-                  f"time={s['episode_latency_s']:.2f}s", flush=True)
-
-    metrics = compute_metrics(all_trajs)
-    metrics["wall_time_s"] = time.perf_counter() - t0
-    with open(os.path.join(run_dir, "metrics.json"), "w") as f:
-        json.dump(metrics, f, indent=2)
-    print("\n" + format_summary(metrics))
-    print(f"wall time:           {metrics['wall_time_s']:.1f}s")
-    print(f"saved to:            {run_dir}")
-    return metrics
-
-
-def run_job(spec_path: str) -> int:
-    """Run a job spec's runs in order on ONE model engine. Returns the number of failed runs."""
-    spec = json.load(open(spec_path))
-    model = C.from_dict(C.ModelConfig, spec["model"], f"{spec_path}: model")
-    runs = [(r["name"], C.from_dict(C.EnvConfig, r["env"], f"{r['name']}: env"),
-             C.from_dict(C.RunConfig, r["run"], f"{r['name']}: run"), r["run_dir"]) for r in spec["runs"]]
-
-    t0 = time.perf_counter()
-    policy = make_policy(model, runs[0][2])
-    print(f"engine ready after {time.perf_counter() - t0:.1f}s; {len(runs)} run(s): "
-          + ", ".join(n for n, *_ in runs), flush=True)
-    failed = []
-    for i, (name, env, run, run_dir) in enumerate(runs, 1):
-        print(f"\n===== run {i}/{len(runs)}: {name} -> {run_dir}", flush=True)
+def _update_run_info(run_dir: str, attempt: dict, new: bool) -> None:
+    """run_info.json = {"attempts": [...]}: a resumed training run keeps the record of every job."""
+    path = os.path.join(run_dir, "run_info.json")
+    info = {"attempts": []}
+    if os.path.exists(path):
         try:
-            run_one(name, model, env, run, run_dir, policy)
-        except Exception:
-            failed.append(name)
-            os.makedirs(run_dir, exist_ok=True)
-            with open(os.path.join(run_dir, "error.txt"), "w") as f:
-                f.write(traceback.format_exc())
-            traceback.print_exc()
-            print(f"===== run {name} FAILED (see {run_dir}/error.txt); continuing", flush=True)
-    print(f"\njob finished in {time.perf_counter() - t0:.1f}s; {len(runs) - len(failed)}/{len(runs)} runs ok"
-          + (f"; failed: {', '.join(failed)}" if failed else ""))
-    return len(failed)
+            info = json.load(open(path))
+        except (OSError, json.JSONDecodeError):
+            pass
+    if new or not info["attempts"]:
+        info["attempts"].append(attempt)
+    else:
+        info["attempts"][-1] = attempt
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(info, f, indent=2)
+    os.replace(tmp, path)
 
 
-def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--job-spec", default=None, help="JSON job spec written by run.sh (ignores the other flags)")
-    p.add_argument("--out", default="runs", help="ad-hoc runs go to <out>/<timestamp>_<tag>/")
-    p.add_argument("--run-dir", default=None, help="write exactly here instead")
-    p.add_argument("--tag", default=None, help="name for an ad-hoc run")
-    C.add_arguments(p)
-    return p
+def start_record(spec: dict, spec_path: str) -> dict:
+    attempt = {
+        "status": "running",
+        "started_utc": _now(),
+        "experiment": spec["experiment"], "task": spec["task"], "job": spec["job"], "resume": spec.get("resume", False),
+        "spec": str(Path(spec_path).resolve()), "experiment_file": spec.get("experiment_file"),
+        "argv": sys.argv,
+        "host": socket.gethostname(), "python": platform.python_version(),
+        "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
+        "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
+        "gpu": gpu_info(), "versions": package_versions(), "git": git_info(),
+    }
+    for r in spec["runs"]:
+        os.makedirs(r["run_dir"], exist_ok=True)
+        _update_run_info(r["run_dir"], {**attempt, "run": r["name"]}, new=True)
+    return attempt
+
+
+def finish_record(spec: dict, attempt: dict, exit_code: int, t0: float) -> None:
+    for r in spec["runs"]:
+        failed = exit_code != 0 if len(spec["runs"]) == 1 else os.path.exists(os.path.join(r["run_dir"], "error.txt"))
+        _update_run_info(r["run_dir"], {**attempt, "run": r["name"], "status": "failed" if failed else "ok",
+                                        "exit_code": exit_code, "finished_utc": _now(),
+                                        "duration_s": round(time.perf_counter() - t0, 1)}, new=False)
+
+
+# ---------------------------------------------------------------- task lookup
+def find_task(task: str):
+    """The task's __main__ module. The package must be a regular package (__init__.py) with a __main__.py
+    that defines run_job(spec) -> int."""
+    if task not in TASKS:
+        raise SystemExit(f"unknown task {task!r}; expected one of {list(TASKS)}")
+    pkg = importlib.util.find_spec(task)
+    if pkg is None or pkg.origin is None or Path(pkg.origin).name != "__init__.py":
+        raise SystemExit(f"task {task!r}: {task}/__init__.py not found (the task must be a regular package)")
+    if not (Path(pkg.origin).parent / "__main__.py").exists():
+        raise SystemExit(f"task {task!r}: {task}/__main__.py not found")
+    module = importlib.import_module(f"{task}.__main__")
+    if not callable(getattr(module, "run_job", None)):
+        raise SystemExit(f"task {task!r}: {task}/__main__.py must define run_job(spec) -> int")
+    return module
+
+
+# ---------------------------------------------------------------- main
+def run(spec_path: str) -> int:
+    spec = json.load(open(spec_path))
+    module = find_task(spec["task"])
+    names = ", ".join(r["name"] for r in spec["runs"])
+    print(f"{spec['task']} job {spec['job']} of {spec['experiment']}: {len(spec['runs'])} run(s): {names}"
+          + (" (resume)" if spec.get("resume") else ""), flush=True)
+    t0 = time.perf_counter()
+    attempt = start_record(spec, spec_path)
+    exit_code = 1
+    try:
+        exit_code = int(module.run_job(spec) or 0)
+    finally:  # also on an exception or Ctrl-C: the record says the job did not finish cleanly
+        finish_record(spec, attempt, exit_code, t0)
+    print(f"{spec['task']} job {spec['job']} finished in {time.perf_counter() - t0:.0f}s, exit code {exit_code}", flush=True)
+    return exit_code
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
-    if args.job_spec:
-        sys.exit(run_job(args.job_spec))
-    try:
-        model, env, run = C.from_args(args)
-    except C.ConfigError as e:
-        sys.exit(str(e))
-    tag = args.tag or f"{model.backend}_{env.obs_format}_{'cot' if run.reasoning else 'act'}_k{run.k}"
-    run_dir = args.run_dir or os.path.join(args.out, time.strftime("%Y%m%d-%H%M%S") + "_" + tag)
-    try:
-        return run_one(tag, model, env, run, run_dir, make_policy(model, run))
-    except FileExistsError as e:
-        sys.exit(str(e))
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--spec", required=True, help="job spec written by run.sh")
+    args = p.parse_args(argv)
+    sys.exit(run(args.spec))
 
 
 if __name__ == "__main__":
