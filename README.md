@@ -1,7 +1,7 @@
 # AnalyzingRobotLearning
 Analyzing how RL used to train agentic models changes the model's representation space. Class Project for CS291K-UCSB
 
-## Current state (2026-11-24)
+## Current state (2026-11-29)
 
 **The question:** does the *kind of reward* used in RL change what an LLM agent represents internally?
 
@@ -51,14 +51,41 @@ Details: [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) · [docs/
 
 ![CKA by layer](results/figures/cka_by_layer.png)
 
+**7. The full representation-analysis runbook (Shriaan's spec) confirms it, under stricter controls.**
+Details are in [docs/representation_analysis.md](docs/representation_analysis.md) and the code is in
+[analysis/full/](analysis/full/README.md). It used the existing checkpoints, with no retraining. It added:
+- 7 newly built and validated datasets;
+- behavior on 250 unseen rooms;
+- skill-matched model pairs;
+- held-out-run tests;
+- causal patching.
+
+The runbook's fixed verdict is **`INCONCLUSIVE`**, only because its sparse autoencoder failed the dead-feature
+quality gate. Every test that ran agrees with finding 3:
+- **Same skill, no reward mark.** All rewards reach 82–84% success, and distance vs semantic models differ no
+  more than same-reward copies (CKA excess −0.03 to +0.02).
+- **The reward classifier is at chance** on held-out runs (0.51, p = 0.35), while training stage (0.81) and
+  run identity (1.00) are easy to detect.
+- **The update directions depend on the shared warm-up, not on the reward.**
+- **The decision state is causal.** Patching the decision-point state from a swapped-mission prompt moves the
+  choice in all 4 tested models (q < 0.05), replicated in the held-out family, with both rewards alike.
+
+**8. RL leans on the spelled-out directions in the prompt.** With relation words removed (coordinates only),
+trained models fall from 83% to 42% correct first actions, barely above the base model's 40%. Shuffling the
+object order changes nothing (86%). Concept probes collapse the same way.
+
+![runbook learning curves](results/figures/runbook_learning_curves.png)
+
 **Caveats:**
 - One task, LoRA only, decision-token representation.
 - Small reward effects (a few probe points) can't be excluded.
+- The prompt format does part of the spatial reasoning (finding 8).
 
 **Next steps:**
-- stabilize early training, then retest;
+- a properly sized SAE (smaller width or many more activations), which would settle the runbook verdict;
+- prompts without relation hints, to see whether RL then has to build spatial representations;
 - rewards that force different *behavior*;
-- model stitching and causal tests along the shared update directions.
+- 7B partial-observability runs (paused; the history length needs a speed decision).
 
 Figures: `python -m analysis.readme_figures` (→ `results/figures/`). Experiments: `./run.sh <name>` with `experiments/pickupdist_7b_{grpo,grpo_seeds,grpo_strong,noise_floor,branching_warmup,branching}.json` (training) and `experiments/{probing,probing_v2,representation_controls}.json` (analyses).
 

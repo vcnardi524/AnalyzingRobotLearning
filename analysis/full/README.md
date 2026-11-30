@@ -4,6 +4,32 @@ Implements Shriaan's *Complete Representation Analysis Execution Runbook* on bra
 (from `9736269`). The trained GRPO adapters are read-only inputs. The only things trained here are
 probes, classifiers and one sparse autoencoder.
 
+## Status (2026-11-29): complete
+
+Results and verdict: [docs/representation_analysis.md](../../docs/representation_analysis.md).
+The run is `RUN_ID = 20261127T185025Z_9736269`.
+
+Accepted outputs (`accepted_attempts.json` in the run directory):
+
+| stage | accepted run |
+|---|---|
+| behavior, extraction, similarity, classifier, sensitivity, wording | `results/representation_analysis_shriaan_<RUN_ID>/<run>` |
+| probes | `..._retry3_<RUN_ID>/analysis_probes_retry2` |
+| patching (GPU) | `..._retry5_<RUN_ID>/patching_run_retry2` |
+| patching statistics | `..._retry4_<RUN_ID>/analysis_patching_retry1` |
+| report | `..._report_<RUN_ID>/report_final` |
+| SAE with AuxK (post-freeze change) | `..._sae_auxk_<RUN_ID>/analysis_sae_auxk` |
+
+Failed attempts kept in place:
+- `analysis_probes`: timeout from BLAS oversubscription;
+- `analysis_probes_retry1`: same cause, cancelled;
+- `patching_run`: same-prompt control failed (batch-dependent bf16 rounding);
+- `analysis_patching`: computed from that failed patching run;
+- `analysis_sae` and `analysis_sae_auxk`: both fail the dead-feature gate.
+
+Each retry has its own `experiments/representation_analysis_shriaan_*.json`, because `run.sh` never reuses
+a run name or an edited experiment file.
+
 ## Running it
 
 One run directory holds everything:

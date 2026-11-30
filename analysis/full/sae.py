@@ -19,6 +19,10 @@ WIDTH_MULT = 8
 K_CANDIDATES = (16, 32, 64)
 SEEDS = (0, 1, 2)
 LR, BATCH, MAX_EPOCHS, PATIENCE, MIN_EPOCHS, PILOT_EPOCHS = 1e-4, 2048, 50, 5, 15, 10
+# AuxK (Gao et al. 2024, "Scaling and evaluating sparse autoencoders", cited by the runbook): features that did not
+# fire during the previous epoch reconstruct the main reconstruction error with their own top-k_aux; this revives
+# dead latents. OFF = the runbook architecture exactly; ON = post-freeze change (run "analysis_sae_auxk").
+AUXK = {"enabled": False, "k_aux": 512, "coef": 1 / 32}
 
 
 def _torch():
@@ -99,6 +103,8 @@ def train(X, Xv, k, seed, epochs, b_dec_init, out_dir, log):
     Xt = torch.tensor(X, device=dev)
     best, best_state, bad, hist = None, None, 0, []
     batch = BATCH
+    dead = torch.zeros(sae.width, dtype=torch.bool, device=dev)
+    fired = torch.zeros(sae.width, dtype=torch.bool, device=dev)
     for ep in range(epochs):
         perm = np.random.default_rng(stable_seed("sae-epoch", seed, ep) % 2**32).permutation(len(X))
         t = time.time()
@@ -108,6 +114,15 @@ def train(X, Xv, k, seed, epochs, b_dec_init, out_dir, log):
                 z = sae.encode(x)
                 xh = sae.decode(z)
             loss = ((xh.float() - x) ** 2).mean()
+            fired |= (z > 0).any(0)
+            if AUXK["enabled"] and bool(dead.any()):
+                pre = torch.relu((x - sae.b_dec) @ sae.W_enc + sae.b_enc).masked_fill(~dead, 0.0)
+                ka = int(min(AUXK["k_aux"], int(dead.sum())))
+                v, i = torch.topk(pre, ka, dim=1)
+                za = torch.zeros_like(pre).scatter_(1, i, v)
+                e = (x - xh.float()).detach()
+                ea = za @ sae.W_dec
+                loss = loss + AUXK["coef"] * ((ea - e) ** 2).mean() / ((e ** 2).mean() + 1e-12)
             opt.zero_grad()
             loss.backward()
             with torch.no_grad():  # remove the decoder-parallel gradient component
@@ -117,8 +132,10 @@ def train(X, Xv, k, seed, epochs, b_dec_init, out_dir, log):
             opt.step()
             with torch.no_grad():
                 sae.W_dec /= sae.W_dec.norm(dim=1, keepdim=True)
+        dead = ~fired
+        fired = torch.zeros_like(fired)
         m = _metrics(sae, Xv)
-        m.update(epoch=ep, seconds=round(time.time() - t, 1))
+        m.update(epoch=ep, seconds=round(time.time() - t, 1), train_dead_frac=float(dead.float().mean()))
         hist.append(m)
         log(f"K={k} seed={seed} epoch {ep}: val mse {m['mse']:.5f} EV {m['explained_variance']:.4f} dead {m['dead_rate']:.3f}")
         if best is None or m["mse"] < best - 1e-6:
@@ -143,8 +160,15 @@ def _load_bank(store, ckpts, splits):
     return out
 
 
-def run_sae(store, out):
+def run_sae(store, out, auxk: bool = False):
     torch, dev = _torch()
+    AUXK["enabled"] = auxk
+    if auxk:
+        write_json(os.path.join(out, "post_freeze_change.json"),
+                   {"post_freeze_change": True, "change": "AuxK auxiliary loss (k_aux=512, coef=1/32), Gao et al. 2024",
+                    "reason": "the runbook-exact Top-K SAE failed the dead-feature gate (76% dead > 20%); width, K grid, "
+                              "seeds, data, normalization, selection rules and f0->f1 replication are unchanged",
+                    "original_attempt": "analysis_sae (status failed, kept)"})
     log_path = os.path.join(out, "train.log")
 
     def log(msg):

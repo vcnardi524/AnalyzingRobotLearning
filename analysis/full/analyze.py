@@ -1220,7 +1220,7 @@ STAGES = {"behavior": stage_behavior, "similarity": stage_similarity, "probes": 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="python -m analysis.full.analyze")
     p.add_argument("--root", required=True, help="the RUN directory (frozen_inputs/, datasets/, job outputs)")
-    p.add_argument("--stage", required=True, choices=sorted(STAGES) + ["report", "sae"])
+    p.add_argument("--stage", required=True, choices=sorted(STAGES) + ["report", "sae", "sae_auxk"])
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
@@ -1232,6 +1232,10 @@ def main(argv=None):
         from analysis.full.sae import run_sae
 
         run_sae(Store(a.root), a.out)
+    elif a.stage == "sae_auxk":
+        from analysis.full.sae import run_sae
+
+        run_sae(Store(a.root), a.out, auxk=True)
     else:
         STAGES[a.stage](Store(a.root), a.out)
     write_json(os.path.join(a.out, "provenance.json"), {"stage": a.stage, "root": a.root,
