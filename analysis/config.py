@@ -20,8 +20,10 @@ from runner.config import ConfigError, _check_choices, _opt, parse_seeds
 
 ANALYSIS_MODES = ("probe", "reprobe", "seed_compare",
                   # standalone analysis modules wrapped as modes (analysis/__main__.py WRAPPED); settings in "options"
-                  "extract", "perturb", "update_subspace", "reward_signature", "compare", "report")
-MODEL_MODES = ("probe", "extract", "perturb")  # the modes that load the LLM (need a GPU)
+                  "extract", "perturb", "update_subspace", "reward_signature", "compare", "report",
+                  # representation-analysis runbook (analysis/full): GPU stages and CPU analyses
+                  "full_gpu", "full_analyze")
+MODEL_MODES = ("probe", "extract", "perturb", "full_gpu")  # the modes that load the LLM (need a GPU)
 REWARDS = ("distance", "semantic")  # the two GRPO models every probe compares
 
 

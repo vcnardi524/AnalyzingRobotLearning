@@ -1,0 +1,222 @@
+{
+  "description": "Representation-analysis runbook (Shriaan), manageable version: behavior, activation extraction + action scores, patching, Fixed SAE, CPU analyses, report",
+  "notes": "Branch shriaan from 9736269. Submit with --tag 20261127T185025Z_9736269 so every run lands in results/representation_analysis_shriaan_20261127T185025Z_9736269/<run>. Stages depend on each other: behavior_eval + extract_all -> analysis_* and sae; extract_all -> patching_run; everything -> report. analysis/full/README.md lists deviations.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_analyze"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 16,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "behavior_eval",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "behavior",
+          "selection": "results/representation_analysis_shriaan_20261127T185025Z_9736269/frozen_inputs/selection.json",
+          "dataset_root": "results/representation_analysis_shriaan_20261127T185025Z_9736269/datasets",
+          "gpu_mem": "0.85"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "14:00:00"
+      }
+    },
+    {
+      "name": "extract_all",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "extract",
+          "selection": "results/representation_analysis_shriaan_20261127T185025Z_9736269/frozen_inputs/selection.json",
+          "dataset_root": "results/representation_analysis_shriaan_20261127T185025Z_9736269/datasets",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-3g.71gb",
+        "cpus": 8,
+        "time": "9:00:00"
+      }
+    },
+    {
+      "name": "patching_run",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "patching",
+          "selection": "results/representation_analysis_shriaan_20261127T185025Z_9736269/frozen_inputs/selection.json",
+          "dataset_root": "results/representation_analysis_shriaan_20261127T185025Z_9736269/datasets",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-3g.71gb",
+        "cpus": 8,
+        "time": "4:00:00"
+      }
+    },
+    {
+      "name": "analysis_behavior",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "behavior"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "1:00:00"
+      }
+    },
+    {
+      "name": "analysis_similarity",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "similarity"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "6:00:00"
+      }
+    },
+    {
+      "name": "analysis_probes",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "probes"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "8:00:00"
+      }
+    },
+    {
+      "name": "analysis_classifier",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "classifier"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "8:00:00"
+      }
+    },
+    {
+      "name": "analysis_sensitivity",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "sensitivity"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "3:00:00"
+      }
+    },
+    {
+      "name": "analysis_wording",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "wording"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "2:00:00"
+      }
+    },
+    {
+      "name": "analysis_patching",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "patching"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "1:00:00"
+      }
+    },
+    {
+      "name": "analysis_sae",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "sae"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "10:00:00"
+      }
+    },
+    {
+      "name": "report",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "report"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "1:00:00"
+      }
+    }
+  ]
+}

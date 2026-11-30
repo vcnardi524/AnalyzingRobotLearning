@@ -1,0 +1,42 @@
+{
+  "description": "Second retry for representation_analysis_shriaan: activation patching with batch-independent shapes",
+  "notes": "patching_run_retry1: the first patching_run failed its same-prompt control (max |effect| 1.6 > 1e-4) because clean and patched scores came from batches of different composition (bf16 rounding). Fix: fixed pad length + fixed batch size, and a preflight that aborts if a same-prompt patch changes scores by >= 1e-4.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_analyze"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 16,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "patching_run_retry1",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "patching",
+          "selection": "results/representation_analysis_shriaan_20261127T185025Z_9736269/frozen_inputs/selection.json",
+          "dataset_root": "results/representation_analysis_shriaan_20261127T185025Z_9736269/datasets",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-3g.71gb",
+        "cpus": 8,
+        "time": "4:00:00"
+      }
+    }
+  ]
+}
