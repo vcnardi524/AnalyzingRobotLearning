@@ -1,0 +1,61 @@
+{
+  "description": "PILOT for pickupdist_7b_partial: 3 full-size iterations; memory, iteration time, does learning start?",
+  "notes": "7B version of the PARTIAL condition of experiments/pickupdist_{1p5b,3b}_grpo.json (Victor): obs_format text (the 7x7 view ahead) with the full history of (view, action) pairs, episode-level GRPO (a partial view is not the state, so GiGPO's grouping does not apply), distance shaping coef 0.5. Same GRPO settings as experiments/pickupdist_7b_grpo.json otherwise (bf16, LoRA r64, 8 seeds x K=8, kl 0, invalid_attempts=drop: the current default). Its full-view counterpart is pickupdist_7b_grpo / pickupdist_7b_grpo_seeds distance runs (seeds 0-2). Longer prompts: max_model_len 8192, micro_batch_size 4 (as Victor), vLLM gets 45% of the slice. Pilot: sets slurm.time of the real runs.",
+  "task": "training",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "backend": "vllm",
+    "dtype": "bfloat16",
+    "max_model_len": 8192
+  },
+  "env": {
+    "id": "BabyAI-PickupDist-v0",
+    "obs_format": "text",
+    "history_format": "pairs",
+    "max_steps": 49,
+    "allowed_actions": [
+      "TURN_LEFT",
+      "TURN_RIGHT",
+      "MOVE_FORWARD",
+      "PICKUP",
+      "DROP"
+    ],
+    "history_len": null
+  },
+  "grpo": {
+    "iterations": 3,
+    "seeds_per_iteration": 8,
+    "k": 8,
+    "reasoning": false,
+    "reward": "shaped",
+    "advantage_mode": "episode",
+    "step_gamma": 0.95,
+    "step_weight": 1.0,
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "learning_rate": 2e-05,
+    "kl_coef": 0.0,
+    "minibatch_size": 128,
+    "micro_batch_size": 4,
+    "eval_seeds": "0-19",
+    "checkpoint_schedule": "0,3",
+    "shaping": "distance",
+    "shaping_coef": 0.5,
+    "vllm_gpu_memory_utilization": 0.45
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 1,
+    "gpu_type": "h200-3g.71gb",
+    "cpus": 8,
+    "mem": null,
+    "time": "3:00:00"
+  },
+  "runs": [
+    {
+      "name": "partial_distance_pilot"
+    }
+  ]
+}
