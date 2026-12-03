@@ -241,7 +241,7 @@ def _base_cfg():
 
 
 def test_real_configs_resolve():
-    for exp in (GRPO_EXP, ROOT / "experiments" / "pickupdist_7b_grpo_pilot.json"):
+    for exp in (GRPO_EXP, ROOT / "experiments" / "tests" / "pickupdist_7b_grpo_pilot.json"):
         cfg = json.loads(exp.read_text())
         for j in range(len(cfg["runs"])):
             r = subprocess.run(["python3", "-I", str(ROOT / "slurms" / "resolve.py"), str(exp), "--job", str(j)],

@@ -168,6 +168,25 @@ def test_run_sh_local_layout_and_guards(exp_dir):
     assert changed.returncode != 0 and "changed since runs were submitted" in changed.stderr
 
 
+def test_run_sh_finds_experiments_in_subfolders(exp_dir):
+    sub = exp_dir / "experiments" / "tests"
+    sub.mkdir()
+    (exp_dir / "experiments" / "t.json").rename(sub / "t.json")
+    for name in ("t", "tests/t"):  # found by bare name or with its folder
+        res = run_sh(exp_dir, "--dry-run", name)
+        assert res.returncode == 0 and "job0_random" in res.stdout, res.stderr
+    assert "tests/t" in run_sh(exp_dir, "--list").stdout
+    res = run_sh(exp_dir, "--local", "t", "--only", "r2")
+    assert res.returncode == 0, res.stderr + res.stdout
+    assert (exp_dir / "results" / "tests" / "t" / "r2" / "episodes.jsonl").exists()  # results mirror the folder
+    assert not (exp_dir / "results" / "t").exists()
+    assert "\ttests/t\tr2\t" in (exp_dir / "experiments" / "runs.tsv").read_text()
+    (exp_dir / "experiments" / "other").mkdir()
+    (exp_dir / "experiments" / "other" / "t.json").write_text((sub / "t.json").read_text())
+    amb = run_sh(exp_dir, "--dry-run", "t")
+    assert amb.returncode != 0 and "ambiguous" in amb.stderr
+
+
 
 def test_run_sh_refuses_other_cluster_and_resume_of_evaluation(exp_dir):
     res = run_sh(exp_dir, "--local", "t", env_cluster="styx")
