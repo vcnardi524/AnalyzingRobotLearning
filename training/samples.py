@@ -28,6 +28,7 @@ class StepSample:
     t: int
     attempt: int
     parse_ok: bool
+    weight: float = 1.0  # loss weight; > 1 when cap_samples kept this sample in place of others
 
     @property
     def n_completion(self) -> int:
@@ -92,6 +93,46 @@ def build_samples(trajectories: list[dict], advantages: list,
                     parse_ok=a["parse_ok"],
                 ))
     return samples
+
+
+def cap_samples(samples: list[StepSample], cap: int | None, seed: int = 0) -> tuple[list[StepSample], dict]:
+    """At most ``cap`` samples for the update, chosen so the update is the uncapped one on average.
+
+    Samples are split by the sign of their advantage. Positive ones (the successes, or the faster
+    successes) are rare and carry the "do more of this" signal, so all of them are kept, unless they
+    alone exceed half the cap. The rest of the cap goes to a uniform random subset of the others
+    (mostly long failed episodes). Each kept sample's weight is (available in its pool / kept from it),
+    so the weighted loss has the same expectation as the loss over every sample: the push away from
+    failures stays as strong, it is just estimated from fewer of them.
+
+    The advantages were computed before this from ALL episodes; capping only decides which samples
+    go through the (expensive) forward/backward passes.
+    """
+    import random
+
+    stats = {"n_available": len(samples), "n_kept": len(samples), "capped": False}
+    if cap is None or len(samples) <= cap:
+        return samples, stats
+    rng = random.Random(seed)
+    pos = [s for s in samples if s.advantage > 0]
+    rest = [s for s in samples if s.advantage <= 0]
+    n_pos = min(len(pos), max(cap // 2, cap - len(rest)))
+    n_rest = min(len(rest), cap - n_pos)
+    kept = []
+    for pool, n in ((pos, n_pos), (rest, n_rest)):
+        if n == 0:
+            continue
+        chosen = pool if n == len(pool) else rng.sample(pool, n)
+        w = len(pool) / n
+        for s in chosen:
+            s.weight = w
+        kept.extend(chosen)
+    kept.sort(key=lambda s: (s.group_id, s.rollout_idx, s.t, s.attempt))  # deterministic order for the update
+    stats.update(n_kept=len(kept), capped=True, n_positive=len(pos), n_positive_kept=n_pos,
+                 n_other=len(rest), n_other_kept=n_rest,
+                 weight_positive=len(pos) / n_pos if n_pos else None,
+                 weight_other=len(rest) / n_rest if n_rest else None)
+    return kept, stats
 
 
 def minibatches(samples: list[StepSample], size: int) -> list[list[StepSample]]:

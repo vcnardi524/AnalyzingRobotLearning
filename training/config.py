@@ -91,9 +91,52 @@ class GRPOConfig:
     recompute_old_logprobs: bool = _opt(True, "recompute old logprobs with the training model instead "
                                         "of trusting vLLM's (numerics differ between engines)", kind=bool)
     gradient_checkpointing: bool = _opt(True, kind=bool)
+    max_update_samples: int | None = _opt(None, "cap on the samples (model calls) one update trains on; null = "
+                                          "no cap. Above it, every positive-advantage sample is kept and the rest "
+                                          "are randomly subsampled, with their loss weighted up by (available / "
+                                          "kept) so the update matches the uncapped one on average "
+                                          "(training/samples.py cap_samples). Bounds the update time on "
+                                          "long-episode levels (576-step mazes)", kind="opt_int")
+
+    # ---------------------------------------------------------------- curriculum (training/curriculum.py)
+    curriculum: list = _opt(help="stages, one level each, trained in order: [{\"id\": env id, optional "
+                            "\"max_steps\", \"threshold\", \"min_iterations\", \"max_iterations\", "
+                            "\"seeds_per_iteration\"}, ...]. Empty = no curriculum: train on env.id. With a "
+                            "curriculum, env.id is not used and iterations is the whole run's budget",
+                            factory=list, kind="dict_list")
+    stage_threshold: float = _opt(0.7, "move to the next stage once the mean SAMPLED success of the last "
+                                       "stage_window iterations reaches this", kind=float)
+    stage_window: int = _opt(3, "iterations averaged for the threshold (3 x 64 episodes: about +-3 percent)",
+                             kind=int)
+    stage_min_iterations: int = _opt(3, "iterations a stage gets at least, before it can pass", kind=int)
+    stage_max_iterations: int = _opt(40, "iterations after which a stage that has not passed counts as stalled",
+                                     kind=int)
+    on_stage_stall: str = _opt("stop", "a stalled stage (max iterations, or max_no_signal_iterations in a row "
+                               "with nothing to train on): stop (default) = end the run (exit 5); advance = go "
+                               "on to the next stage", kind=str, choices=("stop", "advance"))
+    stage_checkpoint_schedule: str = _opt("1,2,4,8,16,32", "curriculum: iterations within each stage (1 = its "
+                                          "first) whose adapter is kept; every stage's last iteration is kept "
+                                          "too", kind=str)
+    stage_eval_every: int = _opt(8, "curriculum: greedy eval on the current level + eval_envs every N "
+                                    "iterations within a stage (0 = only at stage ends)", kind=int)
+    eval_envs: list = _opt(help="curriculum: levels evaluated at EVERY eval besides the stage levels, e.g. the "
+                           "test level: [{\"id\": env id, optional \"max_steps\"}]. At iteration 0 and at each "
+                           "stage end, the eval covers every stage up to the next one plus these",
+                           factory=list, kind="dict_list")
 
     # ---------------------------------------------------------------- eval / checkpoints / engine
     eval_seeds: str = _opt("0-49", "greedy eval seeds (disjoint from training)", kind=str)
+    save_rollouts: str = _opt("latest", "training episodes (rollouts/iter_NNNN.jsonl, ~20 KB per step: every "
+                              "prompt is stored as messages, text and token ids). latest (default) = keep only the "
+                              "newest iteration's file; all = keep every iteration (~50 MB per PickupDist "
+                              "iteration, ~600 MB per 576-step maze iteration); none = don't write them. Their "
+                              "per-iteration summary (success, lengths, actions, invalid rate) is in metrics.jsonl "
+                              "either way", kind=str, choices=("latest", "all", "none"))
+    episode_files: str = _opt("slim", "format of the saved episode files (rollouts/ and eval/): slim (default) = "
+                              "without the stored prompts (each prompt is stored 3 ways: ~90 percent of the "
+                              "file; rebuildable from the saved observations) and gzipped (.jsonl.gz), ~10-20x "
+                              "smaller; full = everything, plain .jsonl (evaluation/run_episode.py "
+                              "slim_episode)", kind=str, choices=("slim", "full"))
     checkpoint_schedule: str = _opt("0,1,2,4,8,12,16,24,32,48,64,80",
                                     "iterations whose LoRA adapter is kept for the representation "
                                     "analysis, with a greedy eval at each; denser early, where "
@@ -137,9 +180,43 @@ class GRPOConfig:
         if self.shaping != "none" and self.reward != "shaped" and self.advantage_mode == "episode":
             raise ConfigError(f"{where}: shaping {self.shaping!r} has no effect with reward={self.reward!r} "
                               f"and advantage_mode='episode'")
+        if self.max_update_samples is not None and self.max_update_samples < self.minibatch_size:
+            raise ConfigError(f"{where}: max_update_samples must be >= minibatch_size (or null for no cap)")
+        if self.stage_window < 1 or self.stage_eval_every < 0:
+            raise ConfigError(f"{where}: stage_window must be >= 1 and stage_eval_every >= 0")
+        try:
+            self.stages()
+            self.eval_env_list()
+            self.stage_checkpoints()
+        except ValueError as e:
+            raise ConfigError(f"{where}: {e}") from None
+        if self.eval_envs and not self.curriculum:
+            raise ConfigError(f"{where}: eval_envs is for curriculum runs (a single-level run evaluates env.id)")
+        if self.curriculum and self.shaping != "none":
+            raise ConfigError(f"{where}: a curriculum needs shaping 'none' (training/rewards.py shapes PickupDist-"
+                              f"style single-object missions only; door and PutNext levels have no such target)")
 
     def checkpoints(self) -> set[int]:
         return {i for i in parse_seeds(self.checkpoint_schedule) if i <= self.iterations} | {0, self.iterations}
+
+    # ---------------------------------------------------------------- curriculum helpers
+    def stages(self):
+        from training.curriculum import parse_stages
+
+        return parse_stages(self.curriculum, self.stage_threshold, self.stage_min_iterations,
+                            self.stage_max_iterations)
+
+    def eval_env_list(self):
+        from training.curriculum import parse_eval_envs
+
+        return parse_eval_envs(self.eval_envs)
+
+    def stage_checkpoints(self) -> set[int]:
+        out = set(parse_seeds(self.stage_checkpoint_schedule))
+        if 0 in out:
+            raise ValueError("stage_checkpoint_schedule counts from 1 (a stage's first iteration); "
+                             "a stage's start is the previous stage's end, which is always kept")
+        return out
 
 
 TIME_MARGIN_H = 0.5  # stop this long before the Slurm limit, so checkpoints are written before a kill

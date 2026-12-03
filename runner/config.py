@@ -231,6 +231,7 @@ def _check_type(f, value, where: str):
         "str_list": isinstance(value, list) and all(isinstance(v, str) for v in value),
         "str_dict": isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str)
                                                     for k, v in value.items()),
+        "dict_list": isinstance(value, list) and all(isinstance(v, dict) for v in value),
     }[kind]
     if not ok:
         raise ConfigError(f"{where}: {f.name} has the wrong type: {value!r}")
