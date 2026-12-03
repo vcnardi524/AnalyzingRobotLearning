@@ -105,3 +105,78 @@ Following runbook rule 12, every failed attempt was kept and re-run under a new 
 - Patching shows that the patched state is causally relevant to the decision. It does not identify a
   mechanism or circuit.
 - Not done: the CrossCoder (optional; skipped by its gate), SAE feature-level patching, and the PDF report.
+
+---
+
+# Partial view: does the reward shift the representation, or do the models find the same solution?
+
+## Setup
+
+- **Models:** 5 distance + 5 semantic GRPO runs (seeds 0–4) on the partial text view with a 4-step history
+  (`experiments/pickupdist_7b_partial*.json`), each trained independently from the base model.
+- **Skill:** both rewards end at about 90% greedy success on 250 unseen rooms (distance 0.90, semantic 0.89;
+  base model 0.77).
+- **Pipeline:** `experiments/representation_analysis_partial5.json`.
+- **Shift-or-same tests:** `python -m analysis.full.reward_axis` (summary in `analysis_reward_axis/` of the run directory).
+- **Statistics:** every p below comes from an exact run-level permutation (all 252 ways of splitting the 10 runs).
+
+## Answer
+
+**The same solution in behavior, but the representation shifts along one reward-relevant axis that the decision
+readout doesn't use.**
+
+| Question | Partial view | Full view (control) |
+|---|---|---|
+| Same decisions? Top-action agreement, same vs cross reward | 0.78 vs 0.80, p = 0.95 | 0.87 vs 0.87, p = 0.57 |
+| Different geometry? CKA gap at layer 24 / 28 | **+0.075, p = 0.016 / +0.054, p = 0.032** | −0.021 / −0.023 |
+| Different geometry at layers 13 / 19? | none | none |
+| Already at iteration 8? | no (gap −0.010, p = 1.0): it emerges with training | — |
+| Inside the 12-dimensional action-readout subspace? | no gap (p = 0.38) | no gap |
+| Outside it? | **+0.077, p = 0.016** | none |
+| Held-out-run reward classifier | 0.58 (p = 0.24): not reliable per run | 0.51 |
+
+**What differs is one axis: "is the target in view?"** At layer 24, this is the share of variance on the
+target-visible vs out-of-view direction:
+
+| Model | Share of variance |
+|---|---|
+| Base model | 0.24 |
+| Iteration 8 | about 0.26 for both rewards |
+| Iteration 80, distance | **0.55** |
+| Iteration 80, semantic | **0.31** |
+
+The difference at iteration 80 is significant (Mann-Whitney p = 0.016). In all 5 distance models this axis has
+become the largest principal component (cosine 0.97–1.00).
+
+Removing this one axis from every model removes the reward gap: from +0.075 to +0.002, p = 0.31. The controls
+don't do that:
+
+| Removed axis | Remaining gap |
+|---|---|
+| Target visible vs out of view | +0.002 (p = 0.31) |
+| Largest principal component | +0.160 |
+| "Front cell holds a target" | +0.034 |
+| "Route blocked" | +0.021 |
+
+Within visible-target states alone, and within out-of-view states alone, there is no gap. The rewards differ in
+how strongly they separate the two kinds of state.
+
+**This also explains the two outlier runs:**
+- Distance seed 1 has the weakest visibility axis of the distance runs (0.35). It clusters with the semantic runs.
+- Semantic seed 3 has the strongest visibility axis of the semantic runs (0.47). It clusters with the distance runs.
+
+**Interpretation (not tested directly):** the distance reward pays for progress toward the target whether or not
+the target is visible, so "can I see it?" becomes central to the internal state. The semantic reward pays only
+when the agent faces matching objects. In the full view the target is always visible, and there the rewards
+produce the same solution inside and out.
+
+## Caveats
+
+- One task, LoRA adapters, 5 runs per reward, the last-prompt-token state.
+- The decision subspace is a linear readout of action preferences (12 pooled ridge directions, 9% of the variance).
+- Some semantic runs emit many malformed answers (seed 4 averages about one retry per step). How strongly a run
+  leans toward one cluster doesn't significantly track this (ρ = −0.43, p = 0.21), but it is a possible confound.
+- Earlier versions of `partial.py` shuffled the wrong number of labels in the permutation test at 5 vs 5
+  (now fixed). The corrected classifier p is 0.24; it was previously reported as 0.47.
+- Stitching between models (`analysis/full/stitch.py`) is running: it checks whether the shifted representations
+  are still interchangeable for the decision.

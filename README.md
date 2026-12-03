@@ -76,6 +76,17 @@ object order changes nothing (86%). Concept probes collapse the same way.
 
 ![runbook learning curves](results/figures/runbook_learning_curves.png)
 
+**9. Under partial observation the reward *does* shift the representation, along one axis.** With 5 distance and 5
+semantic runs on the partial view:
+- **Same behavior:** decisions match whether or not the reward matches, and the action-readout subspace is the same.
+- **Different late layers:** layers 24/28 differ by reward (CKA gap +0.075, run-level p = 0.016), and the
+  difference appears only during training.
+- **One axis explains it:** "is the target in view?" takes 55% of layer-24 variance after distance training vs 31%
+  after semantic training (base model 24%). Removing that axis removes the reward gap.
+
+So the rewards find the same solution, but the distance reward makes visibility central to the internal state.
+Details are in [docs/representation_analysis.md](docs/representation_analysis.md).
+
 **Caveats:**
 - One task, LoRA only, decision-token representation.
 - Small reward effects (a few probe points) can't be excluded.

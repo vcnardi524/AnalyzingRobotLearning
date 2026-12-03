@@ -72,6 +72,8 @@ Run names are fixed, because later stages read earlier stages' outputs by name:
 | `sae.py` | Fixed SAE (Top-K, width 8×3584, K pilot, 3 seeds, quality gates, f0 → f1 reward-feature replication) |
 | `report.py` | validation checks, evidence matrix, fixed decision rule → `report/REPORT.md` |
 | `cknna.py` | CKNNA and mutual k-NN alignment (Huh et al. 2024): local-neighbourhood similarity between models |
+| `reward_axis.py` | shift-or-same tests: decision agreement, CKA per layer and iteration, update cosine, decision subspace vs rest, the target-visibility axis with controls (exact run-level permutations) |
+| `stitch.py` | cross-model stitching: donor state -> orthogonal rotation + global scale -> recipient, on held-out patching pairs |
 | `partial.py` | the same analyses for the partial-view runs (distance vs semantic, independent seeds): plan, behavior, CKA/RSA, classifier, probes, edits, patching stats, CKNNA, report |
 
 **Partial-view prompts.** `ARL_PROMPT_FORMAT=partial_text` makes `state.py` render the partial text view with a

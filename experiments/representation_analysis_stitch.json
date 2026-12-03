@@ -1,0 +1,92 @@
+{
+  "description": "Cross-model stitching (Plato's Key style: rotation + scale) between distance- and semantic-trained models, partial view (5 vs 5) and full view (5 vs 5 control)",
+  "notes": "analysis/full/stitch.py. Maps fitted on balanced train+val states (layers 13/19/24) of the existing extractions; swaps on the 200 held-out patching pairs. Order: stitch_partial + stitch_full (GPU) -> stitch_*_analyze (CPU).",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_stitch"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 8,
+    "mem": null,
+    "time": "1:00:00"
+  },
+  "runs": [
+    {
+      "name": "stitch_partial",
+      "analysis": {
+        "mode": "full_stitch",
+        "options": {
+          "stage": "gpu",
+          "root": "results/representation_analysis_partial5_20261202T163716Z_c630cca",
+          "models": "partial_distance_s0__iter_0080,partial_distance_s1__iter_0080,partial_distance_s2__iter_0080,partial_distance_s3__iter_0080,partial_distance_s4__iter_0080,partial_semantic_s0__iter_0080,partial_semantic_s1__iter_0080,partial_semantic_s2__iter_0080,partial_semantic_s3__iter_0080,partial_semantic_s4__iter_0080",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "14:00:00"
+      }
+    },
+    {
+      "name": "stitch_full",
+      "analysis": {
+        "mode": "full_stitch",
+        "options": {
+          "stage": "gpu",
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "models": "distance__iter_0032,distance_seed1__iter_0032,distance_seed2__iter_0032,distance_seed3__iter_0032,distance_seed4__iter_0032,semantic__iter_0032,semantic_seed1__iter_0032,semantic_seed2__iter_0032,semantic_seed3__iter_0032,semantic_seed4__iter_0032",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "14:00:00"
+      }
+    },
+    {
+      "name": "stitch_partial_analyze",
+      "analysis": {
+        "mode": "full_stitch",
+        "options": {
+          "stage": "analyze",
+          "root": "results/representation_analysis_stitch_20261203/stitch_partial"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 8,
+        "time": "1:00:00"
+      }
+    },
+    {
+      "name": "stitch_full_analyze",
+      "analysis": {
+        "mode": "full_stitch",
+        "options": {
+          "stage": "analyze",
+          "root": "results/representation_analysis_stitch_20261203/stitch_full"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 8,
+        "time": "1:00:00"
+      }
+    }
+  ]
+}

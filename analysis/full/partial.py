@@ -182,7 +182,7 @@ def stage_similarity(store, out):
     _, A = get("base", 24)
     ctrl = {"self_cka": cka(A, A), "self_rsa": rsa(A, A)[0]}
     write_json(os.path.join(out, "control_checks.json"), ctrl)
-    lines = [f"Balanced final-test rows (480), final iteration {sel['final_iteration']}, 3 distance + 3 semantic runs.", "",
+    lines = [f"Balanced final-test rows (480), final iteration {sel['final_iteration']}, {len(SEEDS)} distance + {len(SEEDS)} semantic runs.", "",
              "| layer | cross-reward CKA | same-reward CKA | excess dissimilarity | base vs trained CKA |", "|---|---|---|---|---|"]
     lines += [f"| {s['layer']} | {s['cross_reward_cka']:.4f} | {s['same_reward_cka']:.4f} | "
               f"{s['excess_cross_reward_dissimilarity']:+.4f} | {s['base_vs_trained_cka']:.4f} |" for s in summ]
@@ -210,7 +210,7 @@ def stage_classifier(store, out):
     C_fixed = float(np.median([f["C"] for f in folds]))
     true_fixed = float(np.mean([f["balanced_accuracy"] for f in _loro(feats, labels, by_seed, C=C_fixed)]))
     null = []
-    for dist in combinations(runs, 3):
+    for dist in combinations(runs, len(runs) // 2):  # every way to label half the runs "distance"
         lab = {r: ("distance" if r in dist else "semantic") for r in runs}
         null.append(float(np.mean([f["balanced_accuracy"] for f in _loro(feats, lab, by_seed, C=C_fixed)])))
     p = float(np.mean([n >= true_fixed - 1e-12 for n in null]))
@@ -234,11 +234,11 @@ def stage_classifier(store, out):
            "supported": p < 0.05 and sum(f["balanced_accuracy"] > 0.5 for f in folds) >= 3}
     write_json(os.path.join(out, "result.json"), res)
     summary(out, "Held-out-run reward classifier (partial view)", [
-        f"3 distance + 3 semantic runs at iteration {sel['final_iteration']}, layer 24, features h - h_base, leave-one-seed-out.", "",
+        f"{len(SEEDS)} distance + {len(SEEDS)} semantic runs at iteration {sel['final_iteration']}, layer 24, features h - h_base, leave-one-seed-out.", "",
         f"- run-balanced accuracy: **{score:.3f}** (chance 0.5); folds " + ", ".join(f"{f['balanced_accuracy']:.2f}" for f in folds),
         f"- exact run-level permutation ({len(null)} assignments): p = {p:.3f} (smallest possible p = {1 / len(null):.3f})",
         f"- raw activations: {res['raw_accuracy']:.3f}; stage control (iteration 8 vs final): {res['stage_control_accuracy']}",
-        "", "Note: with 3 runs per reward the permutation test cannot go below p = 0.05."])
+        "", f"Note: with {len(SEEDS)} runs per reward the permutation test cannot go below p = {1 / len(null):.3f}."])
 
 
 def stage_probes(store, out):
@@ -266,7 +266,7 @@ def stage_probes(store, out):
                          "base": met[("base", lab)]["macro_f1"]})
     write_csv(os.path.join(out, "reward_contrast.csv"), contrast)
     lines = [f"Logistic probes at layer 24 (train 1440 / val 480 / test 480), iteration {fin}.", "",
-             "| label | base | distance (3 seeds) | semantic (3 seeds) | per-seed distance - semantic | consistent sign |",
+             f"| label | base | distance ({len(SEEDS)} seeds) | semantic ({len(SEEDS)} seeds) | per-seed distance - semantic | consistent sign |",
              "|---|---|---|---|---|---|"]
     lines += [f"| {c['label']} | {c['base']:.3f} | {c['distance_mean']:.3f} | {c['semantic_mean']:.3f} | "
               + ", ".join(f"{x:+.3f}" for x in c["per_seed_diff"]) + f" | {'yes' if c['same_sign_all_seeds'] else 'no'} |"
@@ -320,7 +320,7 @@ def stage_sensitivity(store, out):
     fin = store.sel["final_iteration"]
     lines = ["Activation change ||h_edit - h_orig|| / sqrt(3584), layer 24. Invisible edits leave the prompt identical, "
              "so their change is exactly 0 by construction (a check, not a finding).", "",
-             "| edit (visible only) | base | distance (3 seeds) | semantic (3 seeds) | distance - semantic, per seed |",
+             f"| edit (visible only) | base | distance ({len(SEEDS)} seeds) | semantic ({len(SEEDS)} seeds) | distance - semantic, per seed |",
              "|---|---|---|---|---|"]
     vis = df[df.visible]
     for edit in ("mission_swap", "target_move", "guaranteed_roadblock", "harmless_distractor_move", "distractor_recolor"):
@@ -345,7 +345,7 @@ def stage_report(root, out):
     cls = json.load(open(os.path.join(root, "analysis_classifier", "result.json"))) if os.path.exists(
         os.path.join(root, "analysis_classifier", "result.json")) else None
     head = ["# Partial-view representation analysis", "",
-            "3 distance + 3 semantic GRPO runs on the partial text view (4-step history), probed at the decision token.", ""]
+            f"{len(SEEDS)} distance + {len(SEEDS)} semantic GRPO runs on the partial text view (4-step history), probed at the decision token.", ""]
     if sim and cls:
         reward_mark = (sim["ci_low"] > 0) and cls["supported"]
         head += [f"**Answer: {'the reward leaves a detectable mark' if reward_mark else 'no reliable reward-specific mark'}** "
