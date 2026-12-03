@@ -23,7 +23,7 @@ SHAPINGS = ("none", "distance", "semantic")  # implemented in training/rewards.p
 ADVANTAGE_MODES = ("episode", "gigpo")
 ADVANTAGE_SCALES = ("group_std", "none")
 LOSS_AGGREGATIONS = ("token_mean", "sequence_mean")
-INVALID_ATTEMPT_POLICIES = ("episode_advantage", "drop")
+INVALID_ATTEMPT_POLICIES = ("penalize", "drop", "episode_advantage")
 ADAPTERS = ("lora", "full")
 
 
@@ -55,11 +55,15 @@ class GRPOConfig:
     advantage_scale: str = _opt("group_std", "group_std: (r - mean)/std (GRPO); none: r - mean "
                                              "(Dr. GRPO)", kind=str, choices=ADVANTAGE_SCALES)
     drop_zero_advantage: bool = _opt(True, "skip samples whose advantage is exactly 0", kind=bool)
-    invalid_attempts: str = _opt("drop", "invalid (unparseable) attempts: drop them (default), or train on "
-                                 "them with the step's advantage (episode_advantage; runs before 2026-11-20 "
-                                 "used this, and it also REINFORCES malformed outputs in successful episodes, "
-                                 "since a retry costs no env step)", kind=str,
-                                 choices=INVALID_ATTEMPT_POLICIES)
+    invalid_attempts: str = _opt("penalize", "invalid (unparseable) attempts. penalize (default): train on them "
+                                 "with advantage -invalid_penalty, whatever the episode's outcome, so malformed "
+                                 "outputs are always pushed down and never up. drop: don't train on them (the "
+                                 "2026-11-21 1.5B pilot went from 5 to 53 percent invalid in two updates: nothing "
+                                 "pushes them down). episode_advantage: the step's advantage (7B runs before "
+                                 "2026-11-20; it REINFORCES malformed outputs in successful episodes, since a "
+                                 "retry costs no env step)", kind=str, choices=INVALID_ATTEMPT_POLICIES)
+    invalid_penalty: float = _opt(1.0, "penalize: invalid attempts get advantage -invalid_penalty (1.0 = one "
+                                       "group standard deviation with advantage_scale group_std)", kind=float)
 
     # ---------------------------------------------------------------- what gets trained
     adapter: str = _opt("lora", "lora: train a LoRA adapter; full: all weights (not implemented)",
@@ -115,6 +119,8 @@ class GRPOConfig:
             raise ConfigError(f"{where}: minibatch_size, micro_batch_size and ppo_epochs must be >= 1")
         if self.clip_eps <= 0 or self.kl_coef < 0 or self.learning_rate <= 0:
             raise ConfigError(f"{where}: clip_eps and learning_rate must be > 0, kl_coef >= 0")
+        if self.invalid_penalty <= 0:
+            raise ConfigError(f"{where}: invalid_penalty must be > 0")
         if not 0 < self.step_gamma <= 1:
             raise ConfigError(f"{where}: step_gamma must be in (0, 1]")
         if self.seeds_per_iteration > self.train_seed_pool:

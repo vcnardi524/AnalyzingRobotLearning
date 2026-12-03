@@ -1,0 +1,60 @@
+{
+  "description": "Learning-rate test on Qwen2.5-1.5B, full view, distance reward (pod): lr 2e-5 vs 5e-6 vs 2e-6, 10 iterations each",
+  "notes": "In pilot v2 (2026-11-21, jobs 561003-561009) every run got worse with training: one update wiped out a whole action (MOVE_FORWARD in the full-view runs, PICKUP in 1.5B partial), with 10-14 percent of tokens clipped in iteration 1. Each iteration takes ~20-24 Adam steps at lr 2e-5 (the 7B setting; 7B started competent, so big steps mostly helped). This tests whether smaller steps fix it, on the fastest condition (~7 min per iteration). Same settings as the pilot's 1p5b_full_distance (prompt v7, invalid_attempts penalize, GiGPO, 8 seeds x K=8) except iterations, eval schedule and learning_rate. Read: sampled success per iteration (metrics.jsonl advantages.success_rate), greedy eval at 0/5/10, action mix (does MOVE_FORWARD survive), clip fraction.",
+  "task": "training",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "backend": "vllm",
+    "dtype": "float16",
+    "max_model_len": 8192
+  },
+  "env": {
+    "id": "BabyAI-PickupDist-v0",
+    "obs_format": "full_text",
+    "history_format": "none",
+    "history_len": null,
+    "answer_example": "neutral",
+    "max_steps": 49,
+    "allowed_actions": [
+      "TURN_LEFT",
+      "TURN_RIGHT",
+      "MOVE_FORWARD",
+      "PICKUP",
+      "DROP"
+    ]
+  },
+  "grpo": {
+    "iterations": 10,
+    "seeds_per_iteration": 8,
+    "k": 8,
+    "reasoning": false,
+    "reward": "shaped",
+    "shaping": "distance",
+    "shaping_coef": 0.5,
+    "advantage_mode": "gigpo",
+    "step_gamma": 0.95,
+    "step_weight": 1.0,
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "kl_coef": 0.0,
+    "minibatch_size": 128,
+    "micro_batch_size": 8,
+    "eval_seeds": "0-19",
+    "checkpoint_schedule": "0,5,10"
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "gpu",
+    "gpus": 1,
+    "gpu_type": null,
+    "cpus": 6,
+    "mem": "48G",
+    "time": "3:00:00"
+  },
+  "runs": [
+    {"name": "lr2e-5", "grpo": {"learning_rate": 2e-05}},
+    {"name": "lr5e-6", "grpo": {"learning_rate": 5e-06}},
+    {"name": "lr2e-6", "grpo": {"learning_rate": 2e-06}}
+  ]
+}

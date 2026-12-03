@@ -292,7 +292,7 @@ def test_small_model_experiments_resolve_on_pod(tmp_path):
         assert all(r["env"]["obs_format"] == "full_text" and r["env"]["history_format"] == "none"
                    and r["grpo"]["advantage_mode"] == "gigpo" for r in full)
         assert all(r["env"]["obs_format"] == "text" and r["env"]["history_format"] == "pairs"
-                   and r["env"]["history_len"] is None and r["grpo"]["advantage_mode"] == "episode"
+                   and r["env"]["history_len"] == 16 and r["grpo"]["advantage_mode"] == "episode"
                    and r["grpo"]["shaping"] == "distance" for r in partial) and len(partial) == 3
         assert all(r["model"]["dtype"] == "float16" for r in runs)
         assert "CLUSTER=pod" in _resolve(cfg, tmp_path, "--job", "0")

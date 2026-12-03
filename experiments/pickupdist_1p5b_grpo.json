@@ -1,6 +1,6 @@
 {
   "description": "GRPO LoRA r64 on Qwen2.5-1.5B (pod, fp16), PickupDist: full view x {distance, semantic} + partial view x distance, 3 seeds",
-  "notes": "Same GRPO settings as experiments/pickupdist_7b_grpo.json (LoRA r64, 8 seeds x K=8 per iteration, 80 iterations, kl 0), on pod's V100s, so float16. Two views: FULL (full_text: the whole room as a list) with NO history, exactly the 7B prompt (the state is complete, so past actions add nothing, may distract a small model, and the probe inputs in analysis/probe_data.py have no history either) and GiGPO, trained once with each dense reward (distance coef 0.5, semantic coef 1.0); PARTIAL (text: the 7x7 view ahead) with the full history of (view, action) pairs and episode-level GRPO (a partial view is not the state, so GiGPO's grouping does not apply), distance reward only. 3 seeds per condition (the 7B probing found seed variation as large as the reward effect). Differences from the 7B runs: float16 (no bf16 on V100), invalid_attempts=drop. Time limits are guesses until the pilot (pickupdist_small_grpo_pilot) has measured iteration times; runs stop resumably 30 min before the limit (continue with --only <run> --resume).",
+  "notes": "Same GRPO settings as experiments/pickupdist_7b_grpo.json (LoRA r64, 8 seeds x K=8 per iteration, 80 iterations, kl 0) except learning_rate 2e-6 (7B used 2e-5; in experiments/pickupdist_small_lr_sweep on 1.5B full view, 2e-5 collapsed after one update and never recovered, 5e-6 learned slowly, 2e-6 went from 10 to 30 percent greedy and 31 to ~55 percent sampled success in 10 iterations), on pod's V100s, so float16. Two views: FULL (full_text: the whole room as a list) with NO history, the 7B prompt except for the answer example (the state is complete, so past actions add nothing, may distract a small model, and the probe inputs in analysis/probe_data.py have no history either) and GiGPO, trained once with each dense reward (distance coef 0.5, semantic coef 1.0); PARTIAL (text: the 7x7 view ahead) with the last 16 (view, action) pairs (history_len 16: with the full history, prompts reach ~4k tokens, 1.5B took ~70 min per iteration and 3B ran out of GPU memory in the 2026-11-21 pilot) and episode-level GRPO (a partial view is not the state, so GiGPO's grouping does not apply), distance reward only. 3 seeds per condition (the 7B probing found seed variation as large as the reward effect). Differences from the 7B runs: float16 (no bf16 on V100); invalid_attempts=penalize (invalid outputs get advantage -1; with drop, 1.5B went from 5 to 53 percent invalid in two updates); prompt v7 answer_example=neutral (with the v6 MOVE_FORWARD example, 3B chose MOVE_FORWARD on every step and collapsed after one update). Time limits are guesses until the pilot (pickupdist_small_grpo_pilot) has measured iteration times; runs stop resumably 30 min before the limit (continue with --only <run> --resume).",
   "task": "training",
   "seed": 0,
   "model": {
@@ -14,6 +14,7 @@
     "obs_format": "full_text",
     "history_format": "none",
     "history_len": null,
+    "answer_example": "neutral",
     "max_steps": 49,
     "allowed_actions": [
       "TURN_LEFT",
@@ -34,7 +35,7 @@
     "step_weight": 1.0,
     "lora_rank": 64,
     "lora_alpha": 128,
-    "learning_rate": 2e-05,
+    "learning_rate": 2e-06,
     "kl_coef": 0.0,
     "minibatch_size": 128,
     "micro_batch_size": 8,
@@ -72,7 +73,8 @@
       "seed": 0,
       "env": {
         "obs_format": "text",
-        "history_format": "pairs"
+        "history_format": "pairs",
+        "history_len": 16
       },
       "grpo": {
         "advantage_mode": "episode",
@@ -105,7 +107,8 @@
       "seed": 1,
       "env": {
         "obs_format": "text",
-        "history_format": "pairs"
+        "history_format": "pairs",
+        "history_len": 16
       },
       "grpo": {
         "advantage_mode": "episode",
@@ -138,7 +141,8 @@
       "seed": 2,
       "env": {
         "obs_format": "text",
-        "history_format": "pairs"
+        "history_format": "pairs",
+        "history_len": 16
       },
       "grpo": {
         "advantage_mode": "episode",

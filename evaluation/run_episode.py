@@ -47,6 +47,7 @@ class EpisodeConfig:
     reasoning: bool = RunConfig.reasoning
     obs_format: str = EnvConfig.obs_format
     history_format: str = EnvConfig.history_format
+    answer_example: str = EnvConfig.answer_example
 
 
 def request_seed(sample_seed: int, t: int, attempt: int) -> int:
@@ -167,7 +168,7 @@ def run_groups(
         for r in active:
             msgs = build_messages(r.obs.mission, r.obs_text, r.history, r.t, cfg.allowed_actions,
                                   cfg.reasoning, cfg.history_len, r.correction, cfg.obs_format,
-                                  cfg.history_format)
+                                  cfg.history_format, cfg.answer_example)
             messages.append(msgs)
             requests.append(PolicyRequest(msgs, request_seed(r.sample_seed, r.t, len(r.attempts))))
         outputs = policy.act_batch(requests)
@@ -182,7 +183,7 @@ def run_groups(
 
             if not res.ok:
                 if len(r.attempts) <= cfg.max_retries:
-                    r.correction = correction_message(out.text, res.error, cfg.reasoning)
+                    r.correction = correction_message(out.text, res.error, cfg.reasoning, cfg.answer_example)
                     continue
                 r.traj["steps"].append(step)  # no env step taken
                 _finish(r, "invalid_termination")

@@ -12,10 +12,13 @@ import json
 from environments.observation_encoder import grid_legend
 from runner.config import EnvConfig, HISTORY_FORMATS  # noqa: F401  (re-exported)
 
-PROMPT_VERSION = "v6"  # v1: text obs only; v2: grid/text obs, neutral CoT example; v3: cell-code dictionary;
+PROMPT_VERSION = "v7"  # v1: text obs only; v2: grid/text obs, neutral CoT example; v3: cell-code dictionary;
                        # v4: history_format "pairs" (previous views + actions); "actions" reproduces v3 exactly;
                        # v5: obs_format "full_grid" + history_format "none" (grid/text prompts unchanged from v4)
                        # v6: obs_format "full_text" (all earlier prompts unchanged)
+                       # v7: answer_example "neutral" (default): the answer format shows {"action": "ACTION_NAME"}
+                       #     instead of the concrete {"action": "MOVE_FORWARD"}, which small models copied;
+                       #     answer_example "move_forward" reproduces v6 exactly
 
 
 ACTION_DESCRIPTIONS = {
@@ -53,8 +56,13 @@ The map is drawn with north at the top and east to the right. Every map cell is 
 MOVE_FORWARD moves you one cell in the direction your arrow points.
 """.format(codes=json.dumps(grid_legend(), indent=0))
 
-_FORMAT_ACTION_ONLY = """Respond with exactly one action as JSON and nothing else, for example:
-{"action": "MOVE_FORWARD"}"""
+_FORMAT_ACTION_ONLY = {
+    "neutral": """Respond with exactly one action as JSON and nothing else, in this format:
+{"action": "ACTION_NAME"}
+where ACTION_NAME is one of the available actions above.""",
+    "move_forward": """Respond with exactly one action as JSON and nothing else, for example:
+{"action": "MOVE_FORWARD"}""",  # v1-v6
+}
 
 _FORMAT_REASONING = """First think briefly inside <think></think> tags, then give exactly one action as JSON on the last line, in this format:
 <think>your reasoning</think>
@@ -62,9 +70,9 @@ _FORMAT_REASONING = """First think briefly inside <think></think> tags, then giv
 
 
 def system_prompt(allowed_actions: tuple[str, ...] | list[str], reasoning: bool, obs_format: str = "grid",
-                  history_format: str = "pairs") -> str:
+                  history_format: str = "pairs", answer_example: str = EnvConfig.answer_example) -> str:
     actions = "\n".join(f"- {a}: {ACTION_DESCRIPTIONS[a]}" for a in allowed_actions)
-    fmt = _FORMAT_REASONING if reasoning else _FORMAT_ACTION_ONLY
+    fmt = _FORMAT_REASONING if reasoning else _FORMAT_ACTION_ONLY[answer_example]
     legend = _GRID_LEGEND if obs_format in ("grid", "full_grid") else ""
     if history_format == "none":
         inputs = f"a mission and {_OBS_WHAT[obs_format]}"
@@ -85,6 +93,7 @@ def build_messages(
     correction: str | None = None,
     obs_format: str = EnvConfig.obs_format,
     history_format: str = EnvConfig.history_format,
+    answer_example: str = EnvConfig.answer_example,
 ) -> list[dict[str, str]]:
     """history: (obs_text, action_name) for every previously executed step, oldest first.
 
@@ -125,18 +134,21 @@ def build_messages(
     if correction:
         user += f"\n\n{correction}"
     return [
-        {"role": "system", "content": system_prompt(allowed_actions, reasoning, obs_format, history_format)},
+        {"role": "system", "content": system_prompt(allowed_actions, reasoning, obs_format, history_format,
+                                                    answer_example)},
         {"role": "user", "content": user},
     ]
 
 
-def correction_message(raw_output: str, error: str, reasoning: bool) -> str:
+def correction_message(raw_output: str, error: str, reasoning: bool,
+                       answer_example: str = EnvConfig.answer_example) -> str:
     snippet = raw_output.strip()
     if len(snippet) > 200:
         snippet = snippet[:200] + "..."
     fmt = "<think>...</think> followed by" if reasoning else "only"
+    example = "MOVE_FORWARD" if answer_example == "move_forward" else "ACTION_NAME"
     return (
         f"Your previous response was invalid ({error}): {snippet!r}\n"
-        f"Respond again with {fmt} a JSON object like {{\"action\": \"MOVE_FORWARD\"}} "
+        f"Respond again with {fmt} a JSON object like {{\"action\": \"{example}\"}} "
         f"using one of the available actions."
     )

@@ -1,0 +1,66 @@
+{
+  "description": "3B check at learning rate 2e-6 (pod): full view 10 iterations, partial view 5 iterations, distance reward",
+  "notes": "experiments/pickupdist_small_lr_sweep showed lr 2e-6 learns on 1.5B full view where 2e-5 collapsed. 3B is untested at 2e-6, and its full view starts badly (zero-shot greedy ~100 percent MOVE_FORWARD; at 2e-5 one update flipped it to 100 percent turning). Same settings as the full_distance / partial_distance runs of experiments/pickupdist_3b_grpo.json (prompt v7, invalid_attempts penalize, partial view: history_len 16, episode advantages, micro_batch_size 4) except iterations and eval schedule. Partial is only 5 iterations because 3B partial takes ~70 min per iteration. Read: sampled success and action mix per iteration, greedy eval (20 rooms), whether MOVE_FORWARD and PICKUP survive.",
+  "task": "training",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-3B-Instruct",
+    "backend": "vllm",
+    "dtype": "float16",
+    "max_model_len": 8192
+  },
+  "env": {
+    "id": "BabyAI-PickupDist-v0",
+    "obs_format": "full_text",
+    "history_format": "none",
+    "history_len": null,
+    "answer_example": "neutral",
+    "max_steps": 49,
+    "allowed_actions": [
+      "TURN_LEFT",
+      "TURN_RIGHT",
+      "MOVE_FORWARD",
+      "PICKUP",
+      "DROP"
+    ]
+  },
+  "grpo": {
+    "seeds_per_iteration": 8,
+    "k": 8,
+    "reasoning": false,
+    "reward": "shaped",
+    "shaping": "distance",
+    "shaping_coef": 0.5,
+    "advantage_mode": "gigpo",
+    "step_gamma": 0.95,
+    "step_weight": 1.0,
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "learning_rate": 2e-06,
+    "kl_coef": 0.0,
+    "minibatch_size": 128,
+    "micro_batch_size": 8,
+    "eval_seeds": "0-19"
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "gpu",
+    "gpus": 1,
+    "gpu_type": null,
+    "cpus": 6,
+    "mem": "48G"
+  },
+  "runs": [
+    {
+      "name": "3b_full_distance",
+      "grpo": {"iterations": 10, "checkpoint_schedule": "0,5,10"},
+      "slurm": {"time": "4:00:00"}
+    },
+    {
+      "name": "3b_partial_distance",
+      "env": {"obs_format": "text", "history_format": "pairs", "history_len": 16},
+      "grpo": {"iterations": 5, "checkpoint_schedule": "0,5", "advantage_mode": "episode", "micro_batch_size": 4},
+      "slurm": {"time": "8:00:00"}
+    }
+  ]
+}

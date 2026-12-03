@@ -142,7 +142,8 @@ def train(entry: dict, resume: bool = False) -> int:
 
         # 4. Advantages -> one sample per model call.
         advantages, record["advantages"] = advantages_for(trajs, grpo)
-        samples = build_samples(trajs, advantages, grpo.invalid_attempts, grpo.drop_zero_advantage)
+        samples = build_samples(trajs, advantages, grpo.invalid_attempts, grpo.drop_zero_advantage,
+                                grpo.invalid_penalty)
         record["n_samples"] = len(samples)
 
         # 5. Update (skipped if no sample has a non-zero advantage: the gradient would be 0).

@@ -43,7 +43,8 @@ class LoRAVLLMPolicy(VLLMPolicy):
 def episode_config(env: EnvConfig, reasoning: bool) -> EpisodeConfig:
     return EpisodeConfig(max_steps=env.max_steps, history_len=env.history_len, max_retries=env.max_retries,
                          allowed_actions=tuple(env.allowed_actions), reasoning=reasoning,
-                         obs_format=env.obs_format, history_format=env.history_format)
+                         obs_format=env.obs_format, history_format=env.history_format,
+                         answer_example=env.answer_example)
 
 
 def env_factory(env: EnvConfig, grpo: GRPOConfig):

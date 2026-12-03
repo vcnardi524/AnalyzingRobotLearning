@@ -35,16 +35,21 @@ class StepSample:
 
 
 def build_samples(trajectories: list[dict], advantages: list,
-                  invalid_attempts: str = "drop",
-                  drop_zero_advantage: bool = True) -> list[StepSample]:
+                  invalid_attempts: str = "penalize",
+                  drop_zero_advantage: bool = True,
+                  invalid_penalty: float = 1.0) -> list[StepSample]:
     """One sample per recorded model call (attempt).
 
     advantages: one entry per trajectory, either a float (same advantage for every step: plain GRPO)
     or a list with one float per recorded step (GiGPO). Retries of a step share that step's value.
 
-    invalid_attempts:
-      "drop"               (default) only train on attempts that parsed. The valid retry that follows
-                           an invalid output is still trained on.
+    invalid_attempts (the valid retry that follows an invalid output always gets the step's advantage):
+      "penalize"           (default) train on unparseable outputs with advantage -invalid_penalty, whatever
+                           the episode's outcome (also in steps whose own advantage is 0): malformed outputs
+                           are always pushed down, never up.
+      "drop"               only train on attempts that parsed. Nothing then pushes malformed outputs down,
+                           and they can grow: probability pushed off negative-advantage actions spreads to
+                           them (1.5B pilot, 2026-11-21: 5% -> 53% invalid in two updates).
       "episode_advantage"  train on unparseable outputs too, with the step's advantage. A failed episode
                            then pushes its malformed outputs down, but a SUCCESSFUL one pushes them up:
                            a retry does not step the env, so an episode with a malformed output gets the
@@ -52,7 +57,7 @@ def build_samples(trajectories: list[dict], advantages: list,
     """
     if len(trajectories) != len(advantages):
         raise ValueError("one advantage per trajectory")
-    if invalid_attempts not in ("episode_advantage", "drop"):
+    if invalid_attempts not in ("penalize", "drop", "episode_advantage"):
         raise ValueError(f"unknown invalid_attempts policy {invalid_attempts!r}")
     samples = []
     for traj, adv in zip(trajectories, advantages):
@@ -61,10 +66,14 @@ def build_samples(trajectories: list[dict], advantages: list,
             raise ValueError("per-step advantages must have one value per recorded step")
         meta = traj["meta"]
         for step, step_adv in zip(traj["steps"], per_step):
-            if drop_zero_advantage and step_adv == 0.0:
-                continue
             for j, a in enumerate(step["attempts"]):
-                if not a["parse_ok"] and invalid_attempts == "drop":
+                adv = step_adv
+                if not a["parse_ok"]:
+                    if invalid_attempts == "drop":
+                        continue
+                    if invalid_attempts == "penalize":
+                        adv = -invalid_penalty
+                if drop_zero_advantage and adv == 0.0:
                     continue
                 if a["prompt_token_ids"] is None or a["token_ids"] is None:
                     raise ValueError("trajectory has no token ids; it was not produced by an LLM backend")
@@ -73,7 +82,7 @@ def build_samples(trajectories: list[dict], advantages: list,
                 samples.append(StepSample(
                     prompt_token_ids=list(a["prompt_token_ids"]),
                     completion_token_ids=list(a["token_ids"]),
-                    advantage=float(step_adv),
+                    advantage=float(adv),
                     rollout_logprobs=a["logprobs"],
                     old_logprobs=a["logprobs"],
                     group_id=meta["group_id"],

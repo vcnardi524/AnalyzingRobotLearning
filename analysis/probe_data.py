@@ -96,10 +96,13 @@ def labels_for(env: ShapedEnv, seed: int, x: int, y: int, d: int) -> dict | None
 
 
 def build(seeds: range, per_seed: int = 6, facing_target: int = 2, facing_wrong: int = 2,
-          rng_seed: int = 0) -> list[dict]:
+          rng_seed: int = 0, answer_example: str = "move_forward") -> list[dict]:
     """Per seed: up to ``facing_target`` states facing a target object, ``facing_wrong`` facing a wrong
     object, and ``per_seed`` other states, all at random placements. Facing states are oversampled because
-    uniform placement faces a target only ~4% of the time, too few to probe front_match."""
+    uniform placement faces a target only ~4% of the time, too few to probe front_match.
+
+    answer_example defaults to "move_forward" (prompt v6): the prompt the probed 7B models were trained on.
+    Models trained with the v7 default prompt need "neutral"."""
     rng = random.Random(rng_seed)
     states, seen = [], set()
     for seed in seeds:
@@ -123,7 +126,7 @@ def build(seeds: range, per_seed: int = 6, facing_target: int = 2, facing_wrong:
                 continue
             seen.add(key)
             messages = build_messages(obs.mission, obs_text, [], 0, ACTIONS, False,
-                                      obs_format="full_text", history_format="none")
+                                      obs_format="full_text", history_format="none", answer_example=answer_example)
             states.append({"seed": seed, "agent": [x, y, d], "mission": obs.mission, "messages": messages, **lab})
             quota[lab["front_match"]] -= 1
         env.close()
