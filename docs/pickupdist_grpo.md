@@ -206,7 +206,7 @@ All of these are backward compatible: existing configs, prompts and results repr
 |---|---|
 | `experiments/pickupdist_7b_baseline.json` | zero-shot 7B with `full_grid` (task `evaluation`) |
 | `experiments/pickupdist_7b_text_baseline.json` | zero-shot 7B with `full_text` (task `evaluation`) |
-| `experiments/pickupdist_7b_grpo_pilot.json` | 6-iteration pilot (run v1 used `full_grid` and 2 iterations; see the git history) |
+| `experiments/tests/pickupdist_7b_grpo_pilot.json` | 6-iteration pilot (run v1 used `full_grid` and 2 iterations; see the git history) |
 | `experiments/pickupdist_7b_grpo.json` | the main runs: `distance` (coef 0.5), `semantic` (coef 1.0), and their seed-1 replicates |
 
 These were `configs/grpo/pickupdist_7b_{pilot,distance,semantic}[_seed1].json` until 2026-11-20. The four main runs differ only in `shaping`, `shaping_coef` and `seed`; a test enforces this.
