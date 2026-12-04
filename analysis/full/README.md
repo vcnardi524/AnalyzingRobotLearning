@@ -77,6 +77,7 @@ Run names are fixed, because later stages read earlier stages' outputs by name:
 | `transfer.py` | representation-level stitching: one model's probes and action readout applied to another model's rotated states |
 | `steer.py` | activation steering along the "target visible?" axis (every token, layer 24) against a random direction |
 | `timecourse.py` | per-iteration comparisons (reward gap, nearest-neighbour clustering, drift, visibility axis, agreement, success) |
+| `why.py` | mechanism checks: reward signal vs visibility in the training rollouts, amplification of base-model features, similarity from weights to activations to decisions |
 | `conclusive.py` | no-training checks: robustness of the visibility effect, drift control, whole-episode behavior, LoRA weight space |
 | `partial.py` | the same analyses for the partial-view runs (distance vs semantic, independent seeds): plan, behavior, CKA/RSA, classifier, probes, edits, patching stats, CKNNA, report |
 

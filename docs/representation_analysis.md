@@ -288,3 +288,76 @@ Runs with different seeds change the weights in orthogonal directions, yet reach
   leave-one-run-out), not on new runs;
 - why the distance reward produces it (it pays for progress toward unseen targets) is an interpretation, not
   tested by changing the reward.
+
+---
+
+# Why? Mechanism checks (`analysis/full/why.py`, existing runs only)
+
+## Why 1: RL amplifies features the base model already has (supported)
+
+**Where the change lives.** The base model's top 8 principal directions (of 3,584) hold 33–41% of the trained
+models' state-dependent change at layer 24, against 0.2% for a random subspace of that size. The top 128
+directions hold 69–76%. This holds in both views and for both rewards.
+
+**A constant shift.** More than half of each run's change is one constant shift, the same for every state
+(0.54–0.63 of the change).
+
+**The visibility axis already existed in the base model.** Each trained model's axis points largely along the base
+model's own axis (cosine: distance 0.48, semantic 0.73; random directions about 0.017). Training amplifies the
+visible-vs-unseen separation 2.1× under distance and 1.5× under semantic.
+
+**So:** both rewards turn up the same pre-existing features, and the reward mostly sets how much. That is why they
+converge.
+
+## Why 2: why the distance reward amplifies visibility more (partly supported, refined)
+
+The training rollouts were replayed to know at every step whether the target was in view (every 4th iteration,
+64 episodes each, 5 + 5 runs).
+
+| measure (all iterations) | distance | semantic | p |
+|---|---|---|---|
+| visibility explains the reward-to-come (η²) | 0.017 | 0.033 | 0.18 |
+| visibility explains the per-step reward (η²) | 0.044 | 0.053 | 0.34 |
+| share of the reward earned while the target is unseen | **0.082** | **0.010** | **0.008** |
+
+The share earned while unseen is larger for distance in every phase (early 0.16 vs 0.03, middle 0.07 vs 0.01,
+late 0.06 vs 0.004; all p = 0.008).
+
+**The first hypothesis was not supported:** visibility doesn't explain more of the reward under the distance reward.
+
+**What differs:** only the distance reward pays while the target is out of view. Behavior during the search phase
+changes the return for reasons the agent can't observe at that moment. Under the semantic reward, that phase earns
+almost nothing.
+
+**Interpretation, consistent with but not proving the cause:** this makes "searching vs seeing" a distinction that
+matters for the return, and the model amplifies its existing visibility feature accordingly.
+
+## Why 3: different weights, same function (supported)
+
+Mean pairwise similarity of what training changed:
+
+| level | partial, different seeds | partial, same seed + different reward | full, different seeds | full, same seed + different reward |
+|---|---|---|---|---|
+| LoRA weight update dW | 0.003 | 0.205 | 0.002 | 0.163 |
+| activation change, layer 13 | 0.29 | 0.31 | 0.27 | 0.34 |
+| activation change, layer 24 | 0.48 | 0.46 | 0.41 | 0.55 |
+| action-preference change | 0.65 | 0.65 | 0.64 | 0.64 |
+| same top action | 0.78 | 0.81 | 0.87 | 0.88 |
+
+- **Convergence builds up from weights to decisions.** Weight updates are orthogonal across seeds, the activation
+  changes are partly shared, and the decisions are mostly shared.
+- **The shared seed stops mattering by the activations** in the partial view (the 0.205 weight overlap is gone).
+- **In the full view, seed beats reward.** Same-seed pairs (different rewards) have more similar activation changes
+  than different-seed pairs, including same-reward pairs (0.55 vs 0.41 at layer 24).
+
+## Bigger picture
+
+1. **RL fine-tuning mostly re-weights existing capabilities.** Its changes sit in the base model's dominant
+   directions and amplify pre-existing features instead of creating new ones. Different rewards therefore converge.
+2. **The reward picks which existing feature to amplify, and only when it matters.** With full information every
+   reward needs the same features. When information is hidden, a reward that pays during the uncertain phase
+   amplifies the feature marking that phase.
+3. **Function is the stable level; weights are incidental.** You can't read the training reward off the weights.
+   Representations reveal it only where the reward depends on hidden information.
+4. **Seed and data order can shape representations more than the reward.** Comparing rewards with one run each
+   would mistake seed effects for reward effects. Several seeds per condition are essential.

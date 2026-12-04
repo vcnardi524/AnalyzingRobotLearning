@@ -96,6 +96,18 @@ So the rewards find the same solution, but the distance reward makes visibility 
   reward. Different weights reach the same solution.
 
 ![time course](results/figures/timecourse_reward_gap.png)
+
+**11. Why: RL mostly amplifies features the base model already has.**
+- **Where the change lives:** 33–41% of the representation change sits in the base model's top 8 of 3,584
+  directions.
+- **The visibility axis already exists in the base model:** distance training doubles it, semantic training adds
+  half.
+- **Why distance amplifies it more:** only the distance reward pays while the target is out of view (8% vs 1% of
+  the reward, p = 0.008). Visibility itself doesn't predict the reward better.
+- **Different weights, same function:** weight updates are orthogonal across seeds, while activations and decisions
+  converge. In the full view the seed shapes the representation more than the reward does.
+
+Details: [docs/representation_analysis.md](docs/representation_analysis.md), section "Why?".
 Details are in [docs/representation_analysis.md](docs/representation_analysis.md).
 
 **Caveats:**
