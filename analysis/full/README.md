@@ -74,6 +74,10 @@ Run names are fixed, because later stages read earlier stages' outputs by name:
 | `cknna.py` | CKNNA and mutual k-NN alignment (Huh et al. 2024): local-neighbourhood similarity between models |
 | `reward_axis.py` | shift-or-same tests: decision agreement, CKA per layer and iteration, update cosine, decision subspace vs rest, the target-visibility axis with controls (exact run-level permutations) |
 | `stitch.py` | cross-model stitching: donor state -> orthogonal rotation + global scale -> recipient, on held-out patching pairs |
+| `transfer.py` | representation-level stitching: one model's probes and action readout applied to another model's rotated states |
+| `steer.py` | activation steering along the "target visible?" axis (every token, layer 24) against a random direction |
+| `timecourse.py` | per-iteration comparisons (reward gap, nearest-neighbour clustering, drift, visibility axis, agreement, success) |
+| `conclusive.py` | no-training checks: robustness of the visibility effect, drift control, whole-episode behavior, LoRA weight space |
 | `partial.py` | the same analyses for the partial-view runs (distance vs semantic, independent seeds): plan, behavior, CKA/RSA, classifier, probes, edits, patching stats, CKNNA, report |
 
 **Partial-view prompts.** `ARL_PROMPT_FORMAT=partial_text` makes `state.py` render the partial text view with a

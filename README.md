@@ -85,6 +85,17 @@ semantic runs on the partial view:
   after semantic training (base model 24%). Removing that axis removes the reward gap.
 
 So the rewards find the same solution, but the distance reward makes visibility central to the internal state.
+
+**10. Over training, the effect appears late (iterations 32–48), and it doesn't change function.**
+- **Timing:** the full-view runs never diverge.
+- **Transfer:** each model's probes and action readout transfer across rewards after a rotation, as well as within
+  a reward.
+- **Behavior:** whole-episode behavior is the same, including search when the target starts out of view.
+- **Causal use:** steering along the visibility axis changes decisions (3–7× a random push), so the axis is used.
+- **Weights:** the LoRA weight updates are near-orthogonal between seeds and reflect the initialization, not the
+  reward. Different weights reach the same solution.
+
+![time course](results/figures/timecourse_reward_gap.png)
 Details are in [docs/representation_analysis.md](docs/representation_analysis.md).
 
 **Caveats:**

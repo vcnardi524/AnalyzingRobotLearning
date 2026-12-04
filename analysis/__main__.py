@@ -113,7 +113,8 @@ def probe_run(cfg: AnalysisConfig, model_cfg: ModelConfig, out: str, seed: int) 
 WRAPPED = {"extract": "analysis.extract_all", "perturb": "analysis.perturb", "update_subspace": "analysis.update_subspace",
            "reward_signature": "analysis.reward_signature", "compare": "analysis.compare", "report": "analysis.report",
            "full_gpu": "analysis.full.gpu", "full_analyze": "analysis.full.analyze",
-           "full_partial": "analysis.full.partial", "full_stitch": "analysis.full.stitch"}
+           "full_partial": "analysis.full.partial", "full_stitch": "analysis.full.stitch",
+           "full_steer": "analysis.full.steer"}
 
 
 def run_wrapped(mode: str, options: dict, out: str) -> None:

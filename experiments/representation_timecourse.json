@@ -1,0 +1,60 @@
+{
+  "description": "Representation time course: every checkpoint (iterations 1-80) of the 5+5 partial-view and 5+5 full-view runs, balanced final-test states, layers 19/24 + action scores",
+  "notes": "Feeds analysis/full/timecourse.py (reward gap, drift from base, visibility axis, decision agreement per iteration).",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_gpu"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 1,
+    "gpu_type": "h200-1g.35gb",
+    "cpus": 8,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "timecourse_partial",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "extract",
+          "selection": "results/representation_timecourse_20261203/frozen_inputs/selection_partial.json",
+          "dataset_root": "results/representation_analysis_partial5_20261202T163716Z_c630cca/datasets",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "4:00:00"
+      }
+    },
+    {
+      "name": "timecourse_full",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "extract",
+          "selection": "results/representation_timecourse_20261203/frozen_inputs/selection_full.json",
+          "dataset_root": "results/representation_analysis_shriaan_20261127T185025Z_9736269/datasets",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "4:00:00"
+      }
+    }
+  ]
+}

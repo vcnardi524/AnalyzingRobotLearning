@@ -180,3 +180,111 @@ produce the same solution inside and out.
   (now fixed). The corrected classifier p is 0.24; it was previously reported as 0.47.
 - Stitching between models (`analysis/full/stitch.py`) is running: it checks whether the shifted representations
   are still interchangeable for the decision.
+
+---
+
+# Final picture: what different rewards do to behavior, weights and representations
+
+Everything below uses only the trained 5 + 5 runs per view; no extra training. Every reward comparison is an exact
+run-level permutation over the 252 ways to split the 10 runs.
+
+## Over training (`analysis/full/timecourse.py`, every checkpoint from iteration 1 to 80)
+
+![time course](../results/figures/timecourse_reward_gap.png)
+
+**Partial view:**
+
+| phase | reward gap (CKA, layer 24) | nearest neighbour has the same reward | visibility share, distance / semantic |
+|---|---|---|---|
+| early (iterations 1–8) | −0.005 | 0.15 | 0.24 / 0.25 |
+| middle (12–32) | +0.001 | 0.40 | 0.34 / 0.29 |
+| late (48–80) | **+0.070** (p ≤ 0.048 at 48, 64, 80) | **0.63** | **0.55 / 0.32** |
+
+- Both rewards move the model the same way at first.
+- From about iteration 16, the distance runs build up the "is the target in view?" axis.
+- The runs split by reward between iterations 32 and 48, just as the distance runs reach their best success.
+
+**Full view:** no reward gap at any iteration, and no clustering by reward. Both rewards drift from the base model
+at the same rate.
+
+## Is the partial-view effect robust? (`analysis/full/conclusive.py`)
+
+- **The same everywhere.** The visibility-axis difference holds at layers 24 and 28, on the final-test states and
+  on separate train/validation states, and at iterations 48, 64 and 80. Distance is about 0.54–0.58 against
+  semantic 0.30–0.35, with p from 0.016 to 0.040.
+- **Leave one run out:** the axis share alone predicts the held-out run's reward for 8 of 10 runs. The 2 misses
+  are distance seed 1 and semantic seed 3, the two runs that also cluster with the other reward.
+- **Not just "changed more":** the axis grows with drift from the base model, but the reward still adds
+  +0.042 after accounting for drift (p = 0.032). At the same amount of drift, distance runs already have
+  0.39 against 0.31.
+- **Removing the axis removes the gap at layer 28 too** (from +0.054 to +0.006).
+
+## Behavior
+
+- **Single decisions:** top-action agreement is the same within and across rewards, at every iteration.
+- **Whole episodes** (250 held-out rooms):
+
+| | distance | semantic | p |
+|---|---|---|---|
+| success, target out of view at start (95 rooms) | 0.83 | 0.83 | 1.0 |
+| success, target visible at start | 0.95 | 0.93 | 0.52 |
+| steps until the target is first seen | 1.7 | 1.6 | 0.77 |
+| share of turns while searching | 0.98 | 0.95 | 0.37 |
+
+## Is the shifted representation still functionally equivalent?
+
+- **Representation-level transfer** (`transfer.py`): probes and the action readout of one model, applied to
+  another model's states after an orthogonal rotation plus a global scale, keep the same accuracy across rewards
+  as within a reward.
+
+  | | same reward | cross reward |
+  |---|---|---|
+  | partial: concepts | 0.959 | 0.955 (p = 0.07) |
+  | partial: decision readout | 0.834 | 0.832 |
+  | full: decision readout | 0.924 | 0.917 |
+
+- **In-model stitching** (`stitch.py`) has no power here. Replacing one token's residual flips 0.1–0.2% of
+  decisions, even with the model's own state, because later layers re-read the prompt. Recorded as
+  uninformative, not as evidence either way.
+- **Steering** (`steer.py`): adding the visibility direction to every token at layer 24 changes the top action
+  3–7× more than a random direction of the same size (at ±3σ: distance 9–14%, semantic 22–27%; random 3–4%).
+  So the policy uses this axis causally, even though it lies outside the linear action readout. Semantic models,
+  which represent it weakly, are pushed around more (13.9% vs 6.1% beyond random, p = 0.19).
+
+## Weight space: different weights, same solution
+
+The LoRA updates dW were compared exactly through their rank-64 factors:
+
+| pair of runs | cosine of dW, partial | cosine of dW, full |
+|---|---|---|
+| same seed, different reward | 0.21 | 0.16 |
+| different seeds (same or different reward) | 0.00 | 0.00 |
+
+The update direction is set by the seed (random LoRA initialization and training-room order), not by the reward.
+Runs with different seeds change the weights in orthogonal directions, yet reach similar representations
+(CKA 0.75–0.85) and the same decisions.
+
+## Conclusions
+
+1. **RL with different rewards converges on the same behavioral solution**, in both views: the same success,
+   decisions and episode-level search.
+2. **The weights don't tell you the reward.** Weight updates are near-orthogonal across seeds and reflect the
+   initialization. Functionally equivalent solutions sit in different directions of weight space.
+3. **With full observation the representations converge too.** No reward-specific geometry appears at any layer
+   or iteration.
+4. **With partial observation the reward decides which latent variable dominates late-layer representations.**
+   Under the distance reward, "is the target in view?" becomes the largest direction of variation (55% of
+   layer-24 variance, against 31% under semantic). This emerges late in training, holds across layers, state
+   sets and iterations, predicts the reward of 8 of 10 runs, and isn't explained by drift alone.
+5. **The shift doesn't change what the models know or do.** Readouts transfer after a rotation and the decisions
+   are the same. But the axis is causally used: steering along it changes decisions.
+6. **RL leans on what the prompt provides.** With full observation the trained policy depends on the spelled-out
+   directions (83% → 42% without them). Only when information must be inferred (partial view) does the reward
+   shape which internal variable the model builds.
+
+**Limitations:**
+- one task, LoRA rank 64, the last-prompt-token state, 5 runs per reward;
+- the visibility axis was found by exploring, then checked inside the data (other layers, states, iterations,
+  leave-one-run-out), not on new runs;
+- why the distance reward produces it (it pays for progress toward unseen targets) is an interpretation, not
+  tested by changing the reward.

@@ -27,7 +27,7 @@ import numpy as np
 from analysis.full.ids import read_jsonl, write_json, write_jsonl
 
 ACTIONS = ("TURN_LEFT", "TURN_RIGHT", "MOVE_FORWARD", "PICKUP", "DROP")
-LAYERS = (13, 19, 24)
+LAYERS = (19, 24)  # default; --layers overrides. 13 dropped: no reward effect there and the cost is per layer
 
 
 def reward_of(cid):
@@ -37,8 +37,20 @@ def reward_of(cid):
     return None
 
 
-def fit_map(Xd, Xr):
-    """Orthogonal Procrustes + one global scale: returns (mu_d, mu_r, R, s)."""
+def fit_map(Xd, Xr, device=None):
+    """Orthogonal Procrustes + one global scale: returns (mu_d, mu_r, R, s). On a GPU when device is given
+    (a 3584x3584 SVD takes ~1 s there vs ~30 s in float64 on 8 CPU cores)."""
+    if device is not None:
+        import torch
+
+        A0 = torch.tensor(Xd, device=device, dtype=torch.float32)
+        B0 = torch.tensor(Xr, device=device, dtype=torch.float32)
+        mu_d, mu_r = A0.mean(0), B0.mean(0)
+        A, B = A0 - mu_d, B0 - mu_r
+        U, S, Vh = torch.linalg.svd(A.T @ B, full_matrices=False)
+        R = U @ Vh
+        s = S.sum() / (A ** 2).sum()
+        return mu_d.cpu().numpy(), mu_r.cpu().numpy(), R.cpu().numpy(), float(s)
     mu_d, mu_r = Xd.mean(0), Xr.mean(0)
     A, B = (Xd - mu_d).astype(np.float64), (Xr - mu_r).astype(np.float64)
     U, S, Vt = np.linalg.svd(A.T @ B, full_matrices=False)
@@ -49,7 +61,7 @@ def fit_map(Xd, Xr):
 
 def apply_map(m, X):
     mu_d, mu_r, R, s = m
-    return (s * (X.astype(np.float64) - mu_d) @ R + mu_r).astype(np.float32)
+    return (s * (X.astype(np.float32) - mu_d) @ R + mu_r).astype(np.float32)
 
 
 def map_r2(m, Xd, Xr):
@@ -73,9 +85,11 @@ def run_gpu(args):
     pidx = {r["prompt_id"]: i for i, r in enumerate(prompt_rows)}
     os.makedirs(args.out, exist_ok=True)
 
-    # 1. maps between every ordered pair of models, from the balanced train+validation states (CPU)
+    layers = tuple(int(x) for x in args.layers.split(","))
+    model, tok, revision, _ = load_model()
+    # 1. maps between every ordered pair of models, from the balanced train+validation states (fitted on the GPU)
     maps, quality = {}, []
-    for L in LAYERS:
+    for L in layers:
         fit = {m: store.load(m, "balanced", L, ["train", "validation"]) for m in models}
         test = {m: store.load(m, "balanced", L, "final_test") for m in models}
         for d in models:
@@ -83,7 +97,7 @@ def run_gpu(args):
                 if d == r:
                     continue
                 assert fit[d][0] == fit[r][0]
-                maps[(d, r, L)] = fit_map(fit[d][1], fit[r][1])
+                maps[(d, r, L)] = fit_map(fit[d][1], fit[r][1], device="cuda")
                 quality.append({"donor": d, "recipient": r, "layer": L, "scale": float(maps[(d, r, L)][3]),
                                 "heldout_r2_mapped": map_r2(maps[(d, r, L)], test[d][1], test[r][1]),
                                 "heldout_r2_unmapped": float(1 - ((test[d][1] - test[r][1]) ** 2).sum()
@@ -91,7 +105,6 @@ def run_gpu(args):
         print(f"maps fitted for layer {L}", flush=True)
     write_jsonl(os.path.join(args.out, "map_quality.jsonl"), quality)
 
-    model, tok, revision, _ = load_model()
     comps = action_completions(tok)
     ids = [render_ids(tok, r["messages"]) for r in prompt_rows]
     fixed = {"pad_to": max(len(x) for x in ids), "fill_to": args.batch_size}
@@ -108,7 +121,7 @@ def run_gpu(args):
         if prev is not None:
             pm.delete_adapter(prev)
         prev = m
-        st, lp, _, _ = batched(pm, tok, prompt_rows, list(LAYERS), True, args.batch_size, **fixed)
+        st, lp, _, _ = batched(pm, tok, prompt_rows, list(layers), True, args.batch_size, **fixed)
         states[m], clean[m] = st, lp
         print(f"clean pass {m}", flush=True)
 
@@ -120,7 +133,7 @@ def run_gpu(args):
         if prev != r:
             pm.delete_adapter(prev)
         prev = r
-        cap = Capture(pm, list(LAYERS))
+        cap = Capture(pm, list(layers))
         # preflight: a self-swap with the identity must not change the scores
         chk = list(range(min(args.batch_size, len(ids))))
         cap.patch = {24: torch.tensor(states[r][24][chk]).cuda()}
@@ -129,18 +142,18 @@ def run_gpu(args):
         dev = float(np.abs(p0 - clean[r][chk]).max())
         if dev >= 1e-4:
             raise RuntimeError(f"self-swap changed scores by {dev}")
-        for L in LAYERS:
+        for L in layers:
             jobs = []  # (pair, direction, condition, donor, target index, vector)
             for pr in pairs:
                 ia, ib = pidx[pr["prompt_a_id"]], pidx[pr["prompt_b_id"]]
-                for direction, (t, src) in (("b_into_a", (ia, ib)), ("a_into_b", (ib, ia))):
+                for direction, (t, src) in (("b_into_a", (ia, ib)),):  # one direction (cost); pairs are symmetric by design
                     jobs.append((pr, direction, "self", r, t, states[r][L][src]))
                     for d in models:
                         if d == r:
                             continue
                         cond = "same_reward" if reward_of(d) == reward_of(r) else "cross_reward"
                         jobs.append((pr, direction, cond, d, t, apply_map(maps[(d, r, L)], states[d][L][src][None])[0]))
-                        if direction == "b_into_a":  # no-rotation comparison in one direction only (cost)
+                        if L == layers[-1]:  # no-rotation comparison at the last layer only (cost)
                             jobs.append((pr, direction, cond + "_unmapped", d, t, states[d][L][src]))
             for b in range(0, len(jobs), args.batch_size):
                 chunk = jobs[b:b + args.batch_size]
@@ -161,7 +174,7 @@ def run_gpu(args):
         cap.close()
         torch.cuda.empty_cache()
     write_jsonl(os.path.join(args.out, "swaps.jsonl"), out_rows)
-    write_json(os.path.join(args.out, "config.json"), {"root": args.root, "models": models, "layers": list(LAYERS),
+    write_json(os.path.join(args.out, "config.json"), {"root": args.root, "models": models, "layers": list(layers),
                                                        "pairs": len(pairs), "model_revision": revision,
                                                        "map": "orthogonal Procrustes + global scale, centered"})
     print("stitching done", flush=True)
@@ -230,6 +243,7 @@ def main(argv=None):
     p.add_argument("--models", default=None, help="comma-separated checkpoint ids")
     p.add_argument("--out", required=True)
     p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--layers", default=",".join(map(str, LAYERS)))
     a = p.parse_args(argv)
     a.batch_size = int(a.batch_size)
     run_gpu(a) if a.stage == "gpu" else analyze(a.root or a.out, a.out)  # analyze: --root = the GPU run's directory
