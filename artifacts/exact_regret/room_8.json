@@ -1,0 +1,1571 @@
+{
+  "seed": 8,
+  "task": {
+    "1": {
+      "segments": [
+        {
+          "low": "0",
+          "high": "4",
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "endpoints": {
+        "0": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "4": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        }
+      },
+      "conditions": {
+        "sparse": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "distance": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "distance_strong": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "semantic": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "semantic_strong": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        }
+      }
+    },
+    "19/20": {
+      "segments": [
+        {
+          "low": "0",
+          "high": "4",
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "endpoints": {
+        "0": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "4": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        }
+      },
+      "conditions": {
+        "sparse": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "distance": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "distance_strong": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "semantic": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        },
+        "semantic_strong": {
+          "undiscounted": [
+            "0",
+            "0"
+          ],
+          "discounted": [
+            "0",
+            "0"
+          ]
+        }
+      }
+    }
+  },
+  "cross": {
+    "1": {
+      "sparse": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 0.00014808400010224432,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "227/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "227/245",
+              "227/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "699/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "699/490",
+              "699/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "717/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "717/245",
+              "717/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "601/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "601/490",
+              "601/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "521/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "521/245",
+              "521/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      },
+      "distance": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 6.554100036737509e-05,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "227/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "227/245",
+              "227/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "699/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "699/490",
+              "699/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "717/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "717/245",
+              "717/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "601/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "601/490",
+              "601/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "521/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "521/245",
+              "521/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      },
+      "distance_strong": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 6.237500201677904e-05,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "227/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "227/245",
+              "227/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "699/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "699/490",
+              "699/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "717/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "717/245",
+              "717/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "601/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "601/490",
+              "601/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "521/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "521/245",
+              "521/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      },
+      "semantic": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 6.616600148845464e-05,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "227/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "227/245",
+              "227/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "699/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "699/490",
+              "699/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "717/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "717/245",
+              "717/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "601/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "601/490",
+              "601/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "521/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "521/245",
+              "521/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      },
+      "semantic_strong": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 6.270799713092856e-05,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "227/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "227/245",
+              "227/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "699/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "699/490",
+              "699/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "717/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "717/245",
+              "717/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "601/490",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "601/490",
+              "601/490"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "521/245",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "521/245",
+              "521/245"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      }
+    },
+    "19/20": {
+      "sparse": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 0.00013937499898020178,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "1556993/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "1556993/1960000",
+              "1556993/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "7466429/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "7466429/5880000",
+              "7466429/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "15852779/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "15852779/5880000",
+              "15852779/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "2087663/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "2087663/1960000",
+              "2087663/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "3679673/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "3679673/1960000",
+              "3679673/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      },
+      "distance": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 7.329199797823094e-05,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "1556993/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "1556993/1960000",
+              "1556993/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "7466429/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "7466429/5880000",
+              "7466429/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "15852779/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "15852779/5880000",
+              "15852779/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "2087663/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "2087663/1960000",
+              "2087663/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "3679673/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "3679673/1960000",
+              "3679673/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      },
+      "distance_strong": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 7.145800191210583e-05,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "1556993/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "1556993/1960000",
+              "1556993/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "7466429/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "7466429/5880000",
+              "7466429/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "15852779/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "15852779/5880000",
+              "15852779/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "2087663/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "2087663/1960000",
+              "2087663/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "3679673/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "3679673/1960000",
+              "3679673/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      },
+      "semantic": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 7.083300079102628e-05,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "1556993/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "1556993/1960000",
+              "1556993/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "7466429/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "7466429/5880000",
+              "7466429/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "15852779/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "15852779/5880000",
+              "15852779/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "2087663/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "2087663/1960000",
+              "2087663/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "3679673/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "3679673/1960000",
+              "3679673/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      },
+      "semantic_strong": {
+        "exact": true,
+        "visited": 4,
+        "seconds": 6.999999823165126e-05,
+        "representative_actions": [
+          "TURN_LEFT",
+          "MOVE_FORWARD",
+          "TURN_LEFT",
+          "PICKUP"
+        ],
+        "destinations": {
+          "sparse": {
+            "exact": true,
+            "representative_return": "1556993/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "1556993/1960000",
+              "1556993/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance": {
+            "exact": true,
+            "representative_return": "7466429/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "7466429/5880000",
+              "7466429/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "distance_strong": {
+            "exact": true,
+            "representative_return": "15852779/5880000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "15852779/5880000",
+              "15852779/5880000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic": {
+            "exact": true,
+            "representative_return": "2087663/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "2087663/1960000",
+              "2087663/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          },
+          "semantic_strong": {
+            "exact": true,
+            "representative_return": "3679673/1960000",
+            "representative_regret": "0",
+            "destination_return_range": [
+              "3679673/1960000",
+              "3679673/1960000"
+            ],
+            "regret_range": [
+              "0",
+              "0"
+            ],
+            "minimum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ],
+            "maximum_return_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD",
+              "TURN_LEFT",
+              "PICKUP"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

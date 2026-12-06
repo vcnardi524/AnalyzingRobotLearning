@@ -1,0 +1,5263 @@
+{
+  "seed": 7,
+  "mission": "pick up a grey object",
+  "mission_type": null,
+  "mission_color": "grey",
+  "grid": [
+    7,
+    7
+  ],
+  "internal_max": 49,
+  "horizon": 49,
+  "initial_position": [
+    1,
+    5
+  ],
+  "initial_direction": 0,
+  "initial_faced": 0,
+  "objects": [
+    {
+      "id": 0,
+      "type": "key",
+      "color": "grey",
+      "position": [
+        5,
+        1
+      ],
+      "match": 2
+    },
+    {
+      "id": 1,
+      "type": "box",
+      "color": "blue",
+      "position": [
+        5,
+        2
+      ],
+      "match": 0
+    },
+    {
+      "id": 2,
+      "type": "key",
+      "color": "yellow",
+      "position": [
+        3,
+        5
+      ],
+      "match": 0
+    },
+    {
+      "id": 3,
+      "type": "ball",
+      "color": "yellow",
+      "position": [
+        4,
+        5
+      ],
+      "match": 0
+    },
+    {
+      "id": 4,
+      "type": "ball",
+      "color": "grey",
+      "position": [
+        5,
+        5
+      ],
+      "match": 2
+    }
+  ],
+  "targets": [
+    0,
+    4
+  ],
+  "partials": [],
+  "partial_distances": {},
+  "full_distance": 8,
+  "shortest_success": 9,
+  "shortest_first_actions": [
+    "TURN_LEFT",
+    "MOVE_FORWARD"
+  ],
+  "partial_success": {},
+  "conditions": {
+    "1:sparse": {
+      "exact": true,
+      "value": "409/490",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        9
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 480,
+      "seconds": 0.003155207999952836,
+      "slope_extreme_witnesses": [
+        {
+          "A": "409/490",
+          "B": "1",
+          "sparse_undiscounted": "409/490",
+          "shaping_undiscounted": "1",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "TURN_LEFT",
+              "position": [
+                1,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 2,
+              "action": "MOVE_FORWARD",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "TURN_RIGHT",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "PICKUP",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": 4,
+              "dropped": null,
+              "sparse": 0.8346938775510204,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "409/490",
+          "discounted_shaping": "0",
+          "undiscounted_shaping": "0"
+        }
+      ],
+      "relation_to_sparse": "equal",
+      "coefficient": "0"
+    },
+    "1:distance": {
+      "exact": true,
+      "value": "327/245",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        9
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 480,
+      "seconds": 0.0017821250003180467,
+      "slope_extreme_witnesses": [
+        {
+          "A": "409/490",
+          "B": "1",
+          "sparse_undiscounted": "409/490",
+          "shaping_undiscounted": "1",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "TURN_LEFT",
+              "position": [
+                1,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 2,
+              "action": "MOVE_FORWARD",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "TURN_RIGHT",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "PICKUP",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": 4,
+              "dropped": null,
+              "sparse": 0.8346938775510204,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "409/490",
+          "discounted_shaping": "1/2",
+          "undiscounted_shaping": "1/2"
+        }
+      ],
+      "relation_to_sparse": "equal",
+      "coefficient": "1/2"
+    },
+    "1:distance_strong": {
+      "exact": true,
+      "value": "1389/490",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        9
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 480,
+      "seconds": 0.0019317500009492505,
+      "slope_extreme_witnesses": [
+        {
+          "A": "409/490",
+          "B": "1",
+          "sparse_undiscounted": "409/490",
+          "shaping_undiscounted": "1",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "TURN_LEFT",
+              "position": [
+                1,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 2,
+              "action": "MOVE_FORWARD",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "TURN_RIGHT",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "PICKUP",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": 4,
+              "dropped": null,
+              "sparse": 0.8346938775510204,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "409/490",
+          "discounted_shaping": "2",
+          "undiscounted_shaping": "2"
+        }
+      ],
+      "relation_to_sparse": "equal",
+      "coefficient": "2"
+    },
+    "1:semantic": {
+      "exact": true,
+      "value": "64/49",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        16
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 22473,
+      "seconds": 0.07435591700050281,
+      "slope_extreme_witnesses": [
+        {
+          "A": "173/245",
+          "B": "3/5",
+          "sparse_undiscounted": "173/245",
+          "shaping_undiscounted": "3/5",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                5
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                2
+              ]
+            },
+            {
+              "step": 2,
+              "action": "TURN_LEFT",
+              "position": [
+                2,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "TURN_RIGHT",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "3/10",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 2,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 10,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 2,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 11,
+              "action": "TURN_RIGHT",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 12,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                3
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 13,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                2
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 14,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 15,
+              "action": "TURN_RIGHT",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 0,
+              "faced_mask": 21,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "3/10",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                0
+              ]
+            },
+            {
+              "step": 16,
+              "action": "PICKUP",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 0,
+              "faced_mask": 21,
+              "picked": 0,
+              "dropped": null,
+              "sparse": 0.7061224489795919,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "173/245",
+          "discounted_shaping": "3/5",
+          "undiscounted_shaping": "3/5"
+        }
+      ],
+      "relation_to_sparse": "disjoint",
+      "coefficient": "1"
+    },
+    "1:semantic_strong": {
+      "exact": true,
+      "value": "761/245",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        16
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 15799,
+      "seconds": 0.0521922080006334,
+      "slope_extreme_witnesses": [
+        {
+          "A": "173/245",
+          "B": "3/5",
+          "sparse_undiscounted": "173/245",
+          "shaping_undiscounted": "3/5",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                5
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                2
+              ]
+            },
+            {
+              "step": 2,
+              "action": "TURN_LEFT",
+              "position": [
+                2,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "TURN_RIGHT",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "3/10",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 2,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 10,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 2,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 11,
+              "action": "TURN_RIGHT",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 12,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                3
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 13,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                2
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 14,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 15,
+              "action": "TURN_RIGHT",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 0,
+              "faced_mask": 21,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "3/10",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                0
+              ]
+            },
+            {
+              "step": 16,
+              "action": "PICKUP",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 0,
+              "faced_mask": 21,
+              "picked": 0,
+              "dropped": null,
+              "sparse": 0.7061224489795919,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "173/245",
+          "discounted_shaping": "12/5",
+          "undiscounted_shaping": "12/5"
+        }
+      ],
+      "relation_to_sparse": "disjoint",
+      "coefficient": "4"
+    },
+    "19/20:sparse": {
+      "exact": true,
+      "value": "6946277283769/12544000000000",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        9
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 1137,
+      "seconds": 0.007834291998733534,
+      "slope_extreme_witnesses": [
+        {
+          "A": "6946277283769/12544000000000",
+          "B": "8616436959/10240000000",
+          "sparse_undiscounted": "409/490",
+          "shaping_undiscounted": "1",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "TURN_LEFT",
+              "position": [
+                1,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 2,
+              "action": "MOVE_FORWARD",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "TURN_RIGHT",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "PICKUP",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": 4,
+              "dropped": null,
+              "sparse": 0.8346938775510204,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "6946277283769/12544000000000",
+          "discounted_shaping": "0",
+          "undiscounted_shaping": "0"
+        }
+      ],
+      "relation_to_sparse": "equal",
+      "coefficient": "0"
+    },
+    "19/20:distance": {
+      "exact": true,
+      "value": "24447689842313/25088000000000",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        9
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 321,
+      "seconds": 0.0018226659994979855,
+      "slope_extreme_witnesses": [
+        {
+          "A": "6946277283769/12544000000000",
+          "B": "8616436959/10240000000",
+          "sparse_undiscounted": "409/490",
+          "shaping_undiscounted": "1",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "TURN_LEFT",
+              "position": [
+                1,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 2,
+              "action": "MOVE_FORWARD",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "TURN_RIGHT",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "PICKUP",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": 4,
+              "dropped": null,
+              "sparse": 0.8346938775510204,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "6946277283769/12544000000000",
+          "discounted_shaping": "8616436959/20480000000",
+          "undiscounted_shaping": "1/2"
+        }
+      ],
+      "relation_to_sparse": "equal",
+      "coefficient": "1/2"
+    },
+    "19/20:distance_strong": {
+      "exact": true,
+      "value": "28056547833319/12544000000000",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        9
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 228,
+      "seconds": 0.0017901250030263327,
+      "slope_extreme_witnesses": [
+        {
+          "A": "6946277283769/12544000000000",
+          "B": "8616436959/10240000000",
+          "sparse_undiscounted": "409/490",
+          "shaping_undiscounted": "1",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "TURN_LEFT",
+              "position": [
+                1,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 2,
+              "action": "MOVE_FORWARD",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "TURN_RIGHT",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "1/8",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "PICKUP",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": 4,
+              "dropped": null,
+              "sparse": 0.8346938775510204,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "6946277283769/12544000000000",
+          "discounted_shaping": "8616436959/5120000000",
+          "undiscounted_shaping": "2"
+        }
+      ],
+      "relation_to_sparse": "equal",
+      "coefficient": "2"
+    },
+    "19/20:semantic": {
+      "exact": true,
+      "value": "9574260196429/12544000000000",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        9
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 2180,
+      "seconds": 0.012270625000383006,
+      "slope_extreme_witnesses": [
+        {
+          "A": "6946277283769/12544000000000",
+          "B": "2681615217/12800000000",
+          "sparse_undiscounted": "409/490",
+          "shaping_undiscounted": "3/10",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "TURN_LEFT",
+              "position": [
+                1,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 2,
+              "action": "MOVE_FORWARD",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "TURN_RIGHT",
+              "position": [
+                1,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 0,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "3/10",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "PICKUP",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 16,
+              "picked": 4,
+              "dropped": null,
+              "sparse": 0.8346938775510204,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "6946277283769/12544000000000",
+          "discounted_shaping": "2681615217/12800000000",
+          "undiscounted_shaping": "3/10"
+        }
+      ],
+      "relation_to_sparse": "equal",
+      "coefficient": "1"
+    },
+    "19/20:semantic_strong": {
+      "exact": true,
+      "value": "14052130544981298737207/8028160000000000000000",
+      "initial_actions": [
+        "TURN_LEFT",
+        "MOVE_FORWARD"
+      ],
+      "lengths": [
+        16
+      ],
+      "outcomes": [
+        true
+      ],
+      "visited": 3750,
+      "seconds": 0.01865962499869056,
+      "slope_extreme_witnesses": [
+        {
+          "A": "2626334976168340105727/8028160000000000000000",
+          "B": "5829487535108652363/16384000000000000000",
+          "sparse_undiscounted": "173/245",
+          "shaping_undiscounted": "3/5",
+          "success": true,
+          "steps": [
+            {
+              "step": 1,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                5
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                2
+              ]
+            },
+            {
+              "step": 2,
+              "action": "TURN_LEFT",
+              "position": [
+                2,
+                5
+              ],
+              "direction": 3,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 3,
+              "action": "MOVE_FORWARD",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 4,
+              "action": "TURN_RIGHT",
+              "position": [
+                2,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 5,
+              "action": "MOVE_FORWARD",
+              "position": [
+                3,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 6,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 7,
+              "action": "MOVE_FORWARD",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 0,
+              "faced_mask": 4,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 8,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 1,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "3/10",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                4
+              ]
+            },
+            {
+              "step": 9,
+              "action": "TURN_RIGHT",
+              "position": [
+                5,
+                4
+              ],
+              "direction": 2,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 10,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 2,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 11,
+              "action": "TURN_RIGHT",
+              "position": [
+                4,
+                4
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 12,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                3
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 13,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                2
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 14,
+              "action": "MOVE_FORWARD",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 3,
+              "faced_mask": 20,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "0",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": []
+            },
+            {
+              "step": 15,
+              "action": "TURN_RIGHT",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 0,
+              "faced_mask": 21,
+              "picked": null,
+              "dropped": null,
+              "sparse": 0.0,
+              "shaping": "3/10",
+              "terminated": false,
+              "truncated": false,
+              "newly_faced": [
+                0
+              ]
+            },
+            {
+              "step": 16,
+              "action": "PICKUP",
+              "position": [
+                4,
+                1
+              ],
+              "direction": 0,
+              "faced_mask": 21,
+              "picked": 0,
+              "dropped": null,
+              "sparse": 0.7061224489795919,
+              "shaping": "0",
+              "terminated": true,
+              "truncated": false,
+              "newly_faced": []
+            }
+          ],
+          "discounted_sparse": "2626334976168340105727/8028160000000000000000",
+          "discounted_shaping": "5829487535108652363/4096000000000000000",
+          "undiscounted_shaping": "12/5"
+        }
+      ],
+      "relation_to_sparse": "disjoint",
+      "coefficient": "4"
+    }
+  },
+  "envelopes": {
+    "1": {
+      "exact": true,
+      "segments": [
+        {
+          "low": "0",
+          "high": "3/7",
+          "A": "409/490",
+          "B": "3/10",
+          "interior": {
+            "exact": true,
+            "value": "881/980",
+            "initial_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD"
+            ],
+            "lengths": [
+              9
+            ],
+            "outcomes": [
+              true
+            ],
+            "visited": 2532,
+            "seconds": 0.011042750000342494,
+            "slope_extreme_witnesses": [
+              {
+                "A": "409/490",
+                "B": "3/10",
+                "sparse_undiscounted": "409/490",
+                "shaping_undiscounted": "3/10",
+                "success": true,
+                "steps": [
+                  {
+                    "step": 1,
+                    "action": "TURN_LEFT",
+                    "position": [
+                      1,
+                      5
+                    ],
+                    "direction": 3,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 2,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      1,
+                      4
+                    ],
+                    "direction": 3,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 3,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      1,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 4,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      2,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 5,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      3,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 6,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 7,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 8,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 1,
+                    "faced_mask": 16,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "3/10",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": [
+                      4
+                    ]
+                  },
+                  {
+                    "step": 9,
+                    "action": "PICKUP",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 1,
+                    "faced_mask": 16,
+                    "picked": 4,
+                    "dropped": null,
+                    "sparse": 0.8346938775510204,
+                    "shaping": "0",
+                    "terminated": true,
+                    "truncated": false,
+                    "newly_faced": []
+                  }
+                ]
+              }
+            ]
+          },
+          "relation_to_sparse": "equal"
+        },
+        {
+          "low": "3/7",
+          "high": "4",
+          "A": "173/245",
+          "B": "3/5",
+          "interior": {
+            "exact": true,
+            "value": "997/490",
+            "initial_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD"
+            ],
+            "lengths": [
+              16
+            ],
+            "outcomes": [
+              true
+            ],
+            "visited": 15799,
+            "seconds": 0.05024450000200886,
+            "slope_extreme_witnesses": [
+              {
+                "A": "173/245",
+                "B": "3/5",
+                "sparse_undiscounted": "173/245",
+                "shaping_undiscounted": "3/5",
+                "success": true,
+                "steps": [
+                  {
+                    "step": 1,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      2,
+                      5
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": [
+                      2
+                    ]
+                  },
+                  {
+                    "step": 2,
+                    "action": "TURN_LEFT",
+                    "position": [
+                      2,
+                      5
+                    ],
+                    "direction": 3,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 3,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      2,
+                      4
+                    ],
+                    "direction": 3,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 4,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      2,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 5,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      3,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 6,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 7,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 8,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 1,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "3/10",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": [
+                      4
+                    ]
+                  },
+                  {
+                    "step": 9,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 2,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 10,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      4
+                    ],
+                    "direction": 2,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 11,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      4,
+                      4
+                    ],
+                    "direction": 3,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 12,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      3
+                    ],
+                    "direction": 3,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 13,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      2
+                    ],
+                    "direction": 3,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 14,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      1
+                    ],
+                    "direction": 3,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 15,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      4,
+                      1
+                    ],
+                    "direction": 0,
+                    "faced_mask": 21,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "3/10",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": [
+                      0
+                    ]
+                  },
+                  {
+                    "step": 16,
+                    "action": "PICKUP",
+                    "position": [
+                      4,
+                      1
+                    ],
+                    "direction": 0,
+                    "faced_mask": 21,
+                    "picked": 0,
+                    "dropped": null,
+                    "sparse": 0.7061224489795919,
+                    "shaping": "0",
+                    "terminated": true,
+                    "truncated": false,
+                    "newly_faced": []
+                  }
+                ]
+              }
+            ]
+          },
+          "relation_to_sparse": "disjoint"
+        }
+      ],
+      "endpoints": {
+        "0": {
+          "exact": true,
+          "value": "409/490",
+          "initial_actions": [
+            "TURN_LEFT",
+            "MOVE_FORWARD"
+          ],
+          "lengths": [
+            9
+          ],
+          "outcomes": [
+            true
+          ],
+          "visited": 537,
+          "seconds": 0.0023064999986672774,
+          "slope_extreme_witnesses": [
+            {
+              "A": "409/490",
+              "B": "3/10",
+              "sparse_undiscounted": "409/490",
+              "shaping_undiscounted": "3/10",
+              "success": true,
+              "steps": [
+                {
+                  "step": 1,
+                  "action": "TURN_LEFT",
+                  "position": [
+                    1,
+                    5
+                  ],
+                  "direction": 3,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 2,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    1,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 3,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    1,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 4,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 5,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    3,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 6,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 7,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 8,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 16,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    4
+                  ]
+                },
+                {
+                  "step": 9,
+                  "action": "PICKUP",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 16,
+                  "picked": 4,
+                  "dropped": null,
+                  "sparse": 0.8346938775510204,
+                  "shaping": "0",
+                  "terminated": true,
+                  "truncated": false,
+                  "newly_faced": []
+                }
+              ]
+            }
+          ],
+          "relation_to_sparse": "equal"
+        },
+        "3/7": {
+          "exact": true,
+          "value": "236/245",
+          "initial_actions": [
+            "TURN_LEFT",
+            "MOVE_FORWARD"
+          ],
+          "lengths": [
+            9,
+            16
+          ],
+          "outcomes": [
+            true
+          ],
+          "visited": 17244,
+          "seconds": 0.05761845800225274,
+          "slope_extreme_witnesses": [
+            {
+              "A": "409/490",
+              "B": "3/10",
+              "sparse_undiscounted": "409/490",
+              "shaping_undiscounted": "3/10",
+              "success": true,
+              "steps": [
+                {
+                  "step": 1,
+                  "action": "TURN_LEFT",
+                  "position": [
+                    1,
+                    5
+                  ],
+                  "direction": 3,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 2,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    1,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 3,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    1,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 4,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 5,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    3,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 6,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 7,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 8,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 16,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    4
+                  ]
+                },
+                {
+                  "step": 9,
+                  "action": "PICKUP",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 16,
+                  "picked": 4,
+                  "dropped": null,
+                  "sparse": 0.8346938775510204,
+                  "shaping": "0",
+                  "terminated": true,
+                  "truncated": false,
+                  "newly_faced": []
+                }
+              ]
+            },
+            {
+              "A": "173/245",
+              "B": "3/5",
+              "sparse_undiscounted": "173/245",
+              "shaping_undiscounted": "3/5",
+              "success": true,
+              "steps": [
+                {
+                  "step": 1,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    2
+                  ]
+                },
+                {
+                  "step": 2,
+                  "action": "TURN_LEFT",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "direction": 3,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 3,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 4,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 5,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    3,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 6,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 7,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 8,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    4
+                  ]
+                },
+                {
+                  "step": 9,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 2,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 10,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 2,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 11,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 12,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 13,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 14,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 15,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 0,
+                  "faced_mask": 21,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    0
+                  ]
+                },
+                {
+                  "step": 16,
+                  "action": "PICKUP",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 0,
+                  "faced_mask": 21,
+                  "picked": 0,
+                  "dropped": null,
+                  "sparse": 0.7061224489795919,
+                  "shaping": "0",
+                  "terminated": true,
+                  "truncated": false,
+                  "newly_faced": []
+                }
+              ]
+            }
+          ],
+          "relation_to_sparse": "overlap"
+        },
+        "4": {
+          "exact": true,
+          "value": "761/245",
+          "initial_actions": [
+            "TURN_LEFT",
+            "MOVE_FORWARD"
+          ],
+          "lengths": [
+            16
+          ],
+          "outcomes": [
+            true
+          ],
+          "visited": 15799,
+          "seconds": 0.0521922080006334,
+          "slope_extreme_witnesses": [
+            {
+              "A": "173/245",
+              "B": "3/5",
+              "sparse_undiscounted": "173/245",
+              "shaping_undiscounted": "3/5",
+              "success": true,
+              "steps": [
+                {
+                  "step": 1,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    2
+                  ]
+                },
+                {
+                  "step": 2,
+                  "action": "TURN_LEFT",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "direction": 3,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 3,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 4,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 5,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    3,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 6,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 7,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 8,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    4
+                  ]
+                },
+                {
+                  "step": 9,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 2,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 10,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 2,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 11,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 12,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 13,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 14,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 15,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 0,
+                  "faced_mask": 21,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    0
+                  ]
+                },
+                {
+                  "step": 16,
+                  "action": "PICKUP",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 0,
+                  "faced_mask": 21,
+                  "picked": 0,
+                  "dropped": null,
+                  "sparse": 0.7061224489795919,
+                  "shaping": "0",
+                  "terminated": true,
+                  "truncated": false,
+                  "newly_faced": []
+                }
+              ]
+            }
+          ],
+          "relation_to_sparse": "disjoint"
+        }
+      }
+    },
+    "19/20": {
+      "exact": true,
+      "segments": [
+        {
+          "low": "0",
+          "high": "107120189153/69157445070",
+          "A": "6946277283769/12544000000000",
+          "B": "2681615217/12800000000",
+          "interior": {
+            "exact": true,
+            "value": "2245390219419/3136000000000",
+            "initial_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD"
+            ],
+            "lengths": [
+              9
+            ],
+            "outcomes": [
+              true
+            ],
+            "visited": 1363,
+            "seconds": 0.0066456250024202745,
+            "slope_extreme_witnesses": [
+              {
+                "A": "6946277283769/12544000000000",
+                "B": "2681615217/12800000000",
+                "sparse_undiscounted": "409/490",
+                "shaping_undiscounted": "3/10",
+                "success": true,
+                "steps": [
+                  {
+                    "step": 1,
+                    "action": "TURN_LEFT",
+                    "position": [
+                      1,
+                      5
+                    ],
+                    "direction": 3,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 2,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      1,
+                      4
+                    ],
+                    "direction": 3,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 3,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      1,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 4,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      2,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 5,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      3,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 6,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 7,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 0,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 8,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 1,
+                    "faced_mask": 16,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "3/10",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": [
+                      4
+                    ]
+                  },
+                  {
+                    "step": 9,
+                    "action": "PICKUP",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 1,
+                    "faced_mask": 16,
+                    "picked": 4,
+                    "dropped": null,
+                    "sparse": 0.8346938775510204,
+                    "shaping": "0",
+                    "terminated": true,
+                    "truncated": false,
+                    "newly_faced": []
+                  }
+                ]
+              }
+            ]
+          },
+          "relation_to_sparse": "equal"
+        },
+        {
+          "low": "107120189153/69157445070",
+          "high": "4",
+          "A": "2626334976168340105727/8028160000000000000000",
+          "B": "5829487535108652363/16384000000000000000",
+          "interior": {
+            "exact": true,
+            "value": "21102911006794418737207/16056320000000000000000",
+            "initial_actions": [
+              "TURN_LEFT",
+              "MOVE_FORWARD"
+            ],
+            "lengths": [
+              16
+            ],
+            "outcomes": [
+              true
+            ],
+            "visited": 3101,
+            "seconds": 0.013213792000897229,
+            "slope_extreme_witnesses": [
+              {
+                "A": "2626334976168340105727/8028160000000000000000",
+                "B": "5829487535108652363/16384000000000000000",
+                "sparse_undiscounted": "173/245",
+                "shaping_undiscounted": "3/5",
+                "success": true,
+                "steps": [
+                  {
+                    "step": 1,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      2,
+                      5
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": [
+                      2
+                    ]
+                  },
+                  {
+                    "step": 2,
+                    "action": "TURN_LEFT",
+                    "position": [
+                      2,
+                      5
+                    ],
+                    "direction": 3,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 3,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      2,
+                      4
+                    ],
+                    "direction": 3,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 4,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      2,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 5,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      3,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 6,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 7,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 0,
+                    "faced_mask": 4,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 8,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 1,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "3/10",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": [
+                      4
+                    ]
+                  },
+                  {
+                    "step": 9,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      5,
+                      4
+                    ],
+                    "direction": 2,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 10,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      4
+                    ],
+                    "direction": 2,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 11,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      4,
+                      4
+                    ],
+                    "direction": 3,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 12,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      3
+                    ],
+                    "direction": 3,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 13,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      2
+                    ],
+                    "direction": 3,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 14,
+                    "action": "MOVE_FORWARD",
+                    "position": [
+                      4,
+                      1
+                    ],
+                    "direction": 3,
+                    "faced_mask": 20,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "0",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": []
+                  },
+                  {
+                    "step": 15,
+                    "action": "TURN_RIGHT",
+                    "position": [
+                      4,
+                      1
+                    ],
+                    "direction": 0,
+                    "faced_mask": 21,
+                    "picked": null,
+                    "dropped": null,
+                    "sparse": 0.0,
+                    "shaping": "3/10",
+                    "terminated": false,
+                    "truncated": false,
+                    "newly_faced": [
+                      0
+                    ]
+                  },
+                  {
+                    "step": 16,
+                    "action": "PICKUP",
+                    "position": [
+                      4,
+                      1
+                    ],
+                    "direction": 0,
+                    "faced_mask": 21,
+                    "picked": 0,
+                    "dropped": null,
+                    "sparse": 0.7061224489795919,
+                    "shaping": "0",
+                    "terminated": true,
+                    "truncated": false,
+                    "newly_faced": []
+                  }
+                ]
+              }
+            ]
+          },
+          "relation_to_sparse": "disjoint"
+        }
+      ],
+      "endpoints": {
+        "0": {
+          "exact": true,
+          "value": "6946277283769/12544000000000",
+          "initial_actions": [
+            "TURN_LEFT",
+            "MOVE_FORWARD"
+          ],
+          "lengths": [
+            9
+          ],
+          "outcomes": [
+            true
+          ],
+          "visited": 616,
+          "seconds": 0.0030871669987391215,
+          "slope_extreme_witnesses": [
+            {
+              "A": "6946277283769/12544000000000",
+              "B": "2681615217/12800000000",
+              "sparse_undiscounted": "409/490",
+              "shaping_undiscounted": "3/10",
+              "success": true,
+              "steps": [
+                {
+                  "step": 1,
+                  "action": "TURN_LEFT",
+                  "position": [
+                    1,
+                    5
+                  ],
+                  "direction": 3,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 2,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    1,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 3,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    1,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 4,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 5,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    3,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 6,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 7,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 8,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 16,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    4
+                  ]
+                },
+                {
+                  "step": 9,
+                  "action": "PICKUP",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 16,
+                  "picked": 4,
+                  "dropped": null,
+                  "sparse": 0.8346938775510204,
+                  "shaping": "0",
+                  "terminated": true,
+                  "truncated": false,
+                  "newly_faced": []
+                }
+              ]
+            }
+          ],
+          "relation_to_sparse": "equal"
+        },
+        "107120189153/69157445070": {
+          "exact": true,
+          "value": "11016844471583/12544000000000",
+          "initial_actions": [
+            "TURN_LEFT",
+            "MOVE_FORWARD"
+          ],
+          "lengths": [
+            9,
+            16
+          ],
+          "outcomes": [
+            true
+          ],
+          "visited": 5196,
+          "seconds": 0.021530291000090074,
+          "slope_extreme_witnesses": [
+            {
+              "A": "6946277283769/12544000000000",
+              "B": "2681615217/12800000000",
+              "sparse_undiscounted": "409/490",
+              "shaping_undiscounted": "3/10",
+              "success": true,
+              "steps": [
+                {
+                  "step": 1,
+                  "action": "TURN_LEFT",
+                  "position": [
+                    1,
+                    5
+                  ],
+                  "direction": 3,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 2,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    1,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 3,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    1,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 4,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 5,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    3,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 6,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 7,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 0,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 8,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 16,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    4
+                  ]
+                },
+                {
+                  "step": 9,
+                  "action": "PICKUP",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 16,
+                  "picked": 4,
+                  "dropped": null,
+                  "sparse": 0.8346938775510204,
+                  "shaping": "0",
+                  "terminated": true,
+                  "truncated": false,
+                  "newly_faced": []
+                }
+              ]
+            },
+            {
+              "A": "2626334976168340105727/8028160000000000000000",
+              "B": "5829487535108652363/16384000000000000000",
+              "sparse_undiscounted": "173/245",
+              "shaping_undiscounted": "3/5",
+              "success": true,
+              "steps": [
+                {
+                  "step": 1,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    2
+                  ]
+                },
+                {
+                  "step": 2,
+                  "action": "TURN_LEFT",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "direction": 3,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 3,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 4,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 5,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    3,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 6,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 7,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 8,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    4
+                  ]
+                },
+                {
+                  "step": 9,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 2,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 10,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 2,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 11,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 12,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 13,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 14,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 15,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 0,
+                  "faced_mask": 21,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    0
+                  ]
+                },
+                {
+                  "step": 16,
+                  "action": "PICKUP",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 0,
+                  "faced_mask": 21,
+                  "picked": 0,
+                  "dropped": null,
+                  "sparse": 0.7061224489795919,
+                  "shaping": "0",
+                  "terminated": true,
+                  "truncated": false,
+                  "newly_faced": []
+                }
+              ]
+            }
+          ],
+          "relation_to_sparse": "overlap"
+        },
+        "4": {
+          "exact": true,
+          "value": "14052130544981298737207/8028160000000000000000",
+          "initial_actions": [
+            "TURN_LEFT",
+            "MOVE_FORWARD"
+          ],
+          "lengths": [
+            16
+          ],
+          "outcomes": [
+            true
+          ],
+          "visited": 3750,
+          "seconds": 0.01865962499869056,
+          "slope_extreme_witnesses": [
+            {
+              "A": "2626334976168340105727/8028160000000000000000",
+              "B": "5829487535108652363/16384000000000000000",
+              "sparse_undiscounted": "173/245",
+              "shaping_undiscounted": "3/5",
+              "success": true,
+              "steps": [
+                {
+                  "step": 1,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    2
+                  ]
+                },
+                {
+                  "step": 2,
+                  "action": "TURN_LEFT",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "direction": 3,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 3,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 4,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 5,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    3,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 6,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 7,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 0,
+                  "faced_mask": 4,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 8,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 1,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    4
+                  ]
+                },
+                {
+                  "step": 9,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    5,
+                    4
+                  ],
+                  "direction": 2,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 10,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 2,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 11,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 12,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 13,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 14,
+                  "action": "MOVE_FORWARD",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 3,
+                  "faced_mask": 20,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "0",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": []
+                },
+                {
+                  "step": 15,
+                  "action": "TURN_RIGHT",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 0,
+                  "faced_mask": 21,
+                  "picked": null,
+                  "dropped": null,
+                  "sparse": 0.0,
+                  "shaping": "3/10",
+                  "terminated": false,
+                  "truncated": false,
+                  "newly_faced": [
+                    0
+                  ]
+                },
+                {
+                  "step": 16,
+                  "action": "PICKUP",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "direction": 0,
+                  "faced_mask": 21,
+                  "picked": 0,
+                  "dropped": null,
+                  "sparse": 0.7061224489795919,
+                  "shaping": "0",
+                  "terminated": true,
+                  "truncated": false,
+                  "newly_faced": []
+                }
+              ]
+            }
+          ],
+          "relation_to_sparse": "disjoint"
+        }
+      }
+    }
+  },
+  "validated_transitions": 613
+}

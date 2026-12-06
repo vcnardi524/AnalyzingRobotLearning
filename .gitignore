@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.matplotlib/
+.DS_Store
+/archive/
+/artifacts/phase2/
+/artifacts/phase3/
+/artifacts/phase5_budget/
+/reproduction/
