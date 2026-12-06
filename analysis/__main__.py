@@ -36,7 +36,13 @@ def probe_run(cfg: AnalysisConfig, model_cfg: ModelConfig, out: str, seed: int) 
     if os.path.exists(os.path.join(out, "results.json")):
         raise SystemExit(f"{out} already has results; results are never overwritten")
     os.makedirs(os.path.join(out, "hidden"), exist_ok=True)
-    iterations = parse_seeds(cfg.iterations)
+    if cfg.iterations == "auto":  # 4, 12, 32 + the last checkpoint BOTH runs kept (runs can stop early)
+        def kept(d):
+            return {int(n[5:]) for n in os.listdir(os.path.join(d, "checkpoints")) if n.startswith("iter_")}
+        common = kept(cfg.train_runs["distance"]) & kept(cfg.train_runs["semantic"])
+        iterations = sorted({i for i in (4, 12, 32) if i in common} | {max(common)})
+    else:
+        iterations = parse_seeds(cfg.iterations)
     probe_seeds = parse_seeds(cfg.seeds)
     t0 = time.time()
 
@@ -103,11 +109,27 @@ def probe_run(cfg: AnalysisConfig, model_cfg: ModelConfig, out: str, seed: int) 
     print(f"done in {time.time() - t0:.0f}s")
 
 
+# Standalone analysis modules (each also runs as `python -m analysis.<module> --help`), exposed as modes.
+WRAPPED = {"extract": "analysis.extract_all", "perturb": "analysis.perturb", "update_subspace": "analysis.update_subspace",
+           "reward_signature": "analysis.reward_signature", "compare": "analysis.compare", "report": "analysis.report",
+           "full_gpu": "analysis.full.gpu", "full_analyze": "analysis.full.analyze"}
+
+
+def run_wrapped(mode: str, options: dict, out: str) -> None:
+    import importlib
+
+    argv = [x for k, v in options.items() for x in (f"--{k.replace('_', '-')}", v)] + ["--out", out]
+    print(f"+ python -m {WRAPPED[mode]} {' '.join(argv)}", flush=True)
+    importlib.import_module(WRAPPED[mode]).main(argv)
+
+
 def run_one(entry: dict) -> None:
     where = f"run {entry['name']}"
     cfg = from_dict(AnalysisConfig, entry["analysis"], f"{where}: analysis")
     out = entry["run_dir"]
-    if cfg.mode == "probe":
+    if cfg.mode in WRAPPED:
+        run_wrapped(cfg.mode, cfg.options, out)
+    elif cfg.mode == "probe":
         probe_run(cfg, from_dict(ModelConfig, entry["model"], f"{where}: model"), out, entry["seed"])
     elif cfg.mode == "reprobe":
         from analysis import reprobe

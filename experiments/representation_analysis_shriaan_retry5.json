@@ -1,0 +1,42 @@
+{
+  "description": "Fifth retry file: batch-independent patching on a 1g.35gb slice",
+  "notes": "patching_run_retry2 = patching_run_retry1 (never started: job 34093 waited on h200-3g.71gb slices held by jobs with unlimited time limits and was cancelled) moved to h200-1g.35gb; peak memory ~22 GB.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_analyze"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 16,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "patching_run_retry2",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "patching",
+          "selection": "results/representation_analysis_shriaan_20261127T185025Z_9736269/frozen_inputs/selection.json",
+          "dataset_root": "results/representation_analysis_shriaan_20261127T185025Z_9736269/datasets",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "10:00:00"
+      }
+    }
+  ]
+}

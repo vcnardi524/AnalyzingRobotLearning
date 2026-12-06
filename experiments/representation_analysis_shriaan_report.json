@@ -1,0 +1,40 @@
+{
+  "description": "Final report for representation_analysis_shriaan (run name report_final: the runbook setup step pre-created an empty report/ directory)",
+  "notes": "Reads every accepted stage via accepted_attempts.json in the run directory.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_analyze"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 16,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "report_final",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "report"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "1:00:00"
+      }
+    }
+  ]
+}

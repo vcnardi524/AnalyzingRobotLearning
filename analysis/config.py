@@ -18,7 +18,12 @@ from dataclasses import dataclass
 
 from runner.config import ConfigError, _check_choices, _opt, parse_seeds
 
-ANALYSIS_MODES = ("probe", "reprobe", "seed_compare")
+ANALYSIS_MODES = ("probe", "reprobe", "seed_compare",
+                  # standalone analysis modules wrapped as modes (analysis/__main__.py WRAPPED); settings in "options"
+                  "extract", "perturb", "update_subspace", "reward_signature", "compare", "report",
+                  # representation-analysis runbook (analysis/full): GPU stages and CPU analyses
+                  "full_gpu", "full_analyze")
+MODEL_MODES = ("probe", "extract", "perturb", "full_gpu")  # the modes that load the LLM (need a GPU)
 REWARDS = ("distance", "semantic")  # the two GRPO models every probe compares
 
 
@@ -42,11 +47,16 @@ class AnalysisConfig:
     sources: list = _opt(help="seed_compare: one \"<probe run dir>:<final iteration>\" per training seed",
                          factory=list, kind="str_list")
     device: str = _opt("cuda", "reprobe / seed_compare: where the probes and CKA run", kind=str)
+    # ---------------------------------------------------------------- wrapped modules
+    options: dict = _opt(help="extract / perturb / update_subspace / reward_signature / compare / report: settings "
+                              "passed to that module's command line as --<key> <value> (keys with _ become -), "
+                              "e.g. {\"design\": \"branching\"} for compare; --out is always the run directory",
+                         factory=dict, kind="str_dict")
 
     def validate(self, where: str) -> None:
         _check_choices(self, where)
         try:
-            parse_seeds(self.iterations), parse_seeds(self.seeds), parse_seeds(self.band)
+            (self.iterations == "auto" or parse_seeds(self.iterations)), parse_seeds(self.seeds), parse_seeds(self.band)
         except ValueError:
             raise ConfigError(f"{where}: iterations / seeds / band must look like '4,12,32' or '0-249'") from None
         if self.batch_size < 1:
@@ -64,5 +74,5 @@ class AnalysisConfig:
                     raise ConfigError(f'{where}: sources entries look like "results/probing/initial:80", got {s!r}')
 
     def uses_model(self) -> bool:
-        """Only probe loads the LLM; reprobe and seed_compare work on saved hidden states."""
-        return self.mode == "probe"
+        """probe / extract / perturb load the LLM; the other modes work on saved hidden states or results."""
+        return self.mode in MODEL_MODES

@@ -1,0 +1,40 @@
+{
+  "description": "Retry runs for representation_analysis_shriaan (runbook rule 12: keep the failed attempt, rerun under a new name)",
+  "notes": "analysis_probes_retry1: the first analysis_probes attempt (job 34071) hit its 8 h limit because 16 workers each used all BLAS threads; fixed by one thread per worker + per-probe saving. The accepted attempt is recorded in results/representation_analysis_shriaan_20261127T185025Z_9736269/accepted_attempts.json.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_analyze"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 16,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "analysis_probes_retry1",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "probes"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "4:00:00"
+      }
+    }
+  ]
+}

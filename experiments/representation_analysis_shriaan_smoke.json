@@ -1,0 +1,12 @@
+{
+  "description": "NON_SCIENTIFIC_SMOKE_TEST for the representation-analysis runbook (analysis/full): one adapter, 16-128 prompts, hooks, action scoring, same-prompt patch, throughput",
+  "notes": "Branch shriaan. Reads the frozen selection and datasets of run results/representation_analysis_shriaan_20261127T185025Z_9736269. Output is a smoke test, never a result.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {"id": "Qwen/Qwen2.5-7B-Instruct", "dtype": "bfloat16"},
+  "analysis": {"mode": "full_gpu"},
+  "slurm": {"cluster": "styx", "partition": "styx", "gpus": 1, "gpu_type": "h200-3g.71gb", "cpus": 8, "mem": null, "time": "1:00:00"},
+  "runs": [
+    {"name": "smoke", "analysis": {"mode": "full_gpu", "options": {"stage": "smoke", "selection": "results/representation_analysis_shriaan_20261127T185025Z_9736269/frozen_inputs/selection.json", "dataset_root": "results/representation_analysis_shriaan_20261127T185025Z_9736269/datasets"}}}
+  ]
+}

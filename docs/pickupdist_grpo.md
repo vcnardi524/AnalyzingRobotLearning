@@ -15,7 +15,7 @@ Before training we measured the untrained 7B model. The first format, an ASCII m
 | Observation | Greedy success (50 eval seeds) | Sampled success, T=1 (8 seeds × 8) | Groups with mixed success | Avg. episode length (greedy) |
 |---|---|---|---|---|
 | `full_grid` (ASCII map) | **0%** | 0% | 0/8 | 49 (always times out) |
-| `full_text` (text description) | **20%** | **67%** | 3/8 | 40 |
+| `full_text` (text description) | **20%** | **67%** on these 8 rooms (**46%** averaged over the first rollouts of all 18 later runs; range 23–83%) | 3/8 | 40 |
 
 - **With the map, 94% of steps were `MOVE_FORWARD` into a wall or object.** The agent didn't move, so without history the prompt stayed identical and the model repeated the same move until the episode timed out. The model could not read its own position or what was in front of it from the 2-character grid.
 - **We tested four formats on a small sample** (30 greedy seeds plus 4 sampled groups of 8):
@@ -254,11 +254,11 @@ The four models in the results above were trained with the old `train.sh` and li
 - **Unit bug found by the safety check:** a "35gb" MIG slice reports 32.5 GiB. The preflight threshold is now 90% of the nominal size.
 
 ## 6. Next steps
-> **Update 2026-11-19:**
-> - The representation analysis and the seed-1 replicates are done; see **`docs/probing.md`**.
-> - Seed-1 training: distance 72%, semantic 88% (stopped itself at iteration 67, saturated).
-> - **The seed-0 probing difference between the rewards did not replicate.** Seed variance is as large as the reward effect.
-> - What replicates: GRPO rewrites only layers about 15–28, by a similar amount in every model.
+> **Update 2026-11-24:** the representation analysis is complete; see **`docs/probing.md`** and the auto-generated `results/report/REPORT.md`.
+> - We ran 28 runs: 5 seeds per reward, a 4× contrast, and a branching design with a sparse condition. **Neither distance vs semantic nor dense vs sparse leaves a consistent mark** on the representation; a training-stage positive control is detected.
+> - Large run-to-run differences come from **early training instability.** After the first update some runs nearly or completely stop using PICKUP; one identical-config rerun never recovered. Warm-started branches are stable and much more alike.
+> - GRPO's shared effect: the update lies in a common subspace, mostly the base model's dominant directions, and every model becomes invariant to irrelevant edits.
+> - New training options: `init_from` / `init_iteration` (branch from a checkpoint) and `sampling_seed_offset`. Their experiments: `experiments/pickupdist_7b_{grpo_seeds,grpo_strong,noise_floor,branching_warmup,branching}.json` (launched with the pre-run.sh `train.sh` chain of commit fea98e0; results in `results/grpo/`).
 
 1. **Representation analysis** (done for seed 0; see `docs/probing.md`):
    - Load each checkpoint on top of base Qwen-7B.
@@ -275,5 +275,5 @@ The four models in the results above were trained with the old `train.sh` and li
 | `9b14d58` | PickupDist 7B experiment: full observation, two dense rewards, GiGPO, LoRA weight sync, resumable training, `train.sh` + styx safety checks |
 | `279b417` | `full_text` observation, no-signal stop, GPU-size fix, text baseline and pilot v2 configs |
 | `d9a133e` | this document, plus the 8-hour time limit the main runs used |
-| `147f286` | probing pipeline (`analysis/`, `probe.sh`), seed-1 replicate configs |
-| (next commit) | harder semantic probes, cluster-bootstrap tests, `docs/probing.md` with results |
+| `147f286`, `87b3e19`, `21b15b9` | probing pipeline, harder probes + bootstrap, README figures |
+| (next commits) | seeds 2–4, strong contrast, noise floor, branching design, analyses (update subspace, perturbation, reward classifier, factorial comparison, report) |

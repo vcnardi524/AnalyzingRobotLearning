@@ -1,40 +1,93 @@
 # AnalyzingRobotLearning
 Analyzing how RL used to train agentic models changes the model's representation space. Class Project for CS291K-UCSB
 
-## Current state (2026-11-19, after the seed-1 replicates)
+## Current state (2026-11-29)
 
-**The experiment:**
-- We fine-tuned **Qwen2.5-7B-Instruct** with **GRPO** on the BabyAI **PickupDist** task (a room with 5 objects; "pick up the green key").
-- We did this **twice**. Both runs are identical except for the dense reward: one rewards **moving closer to the target** (`distance`), the other rewards **engaging the right object** by color/type (`semantic`).
-- We then probed both models' hidden states to see whether the different rewards left different marks on their **internal representations**.
+**The question:** does the *kind of reward* used in RL change what an LLM agent represents internally?
 
-The details are in [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) and [docs/probing.md](docs/probing.md) (representations).
+**The setup:**
+- **Model and method:** Qwen2.5-7B-Instruct, fine-tuned with GRPO (LoRA).
+- **Task:** BabyAI **PickupDist**, a room with 5 objects ("pick up the green key"), described to the model in text.
+- **Rewards compared:**
+  - two dense rewards: `distance` (reward progress toward the target) and `semantic` (reward engaging objects that match the mission);
+  - plain sparse success.
+- **Scale:** 28 training runs in total: 5 seeds per reward, a 4× stronger contrast, a controlled branching design, and identical-config reruns.
+- **Analysis:** hidden states of every model probed on the same 2,445 game states.
 
-**1. The observation format decides whether learning can start.** The untrained model can't read an ASCII map of the room: it walks into walls forever. A plain-text description of the room works, so all training uses text.
+Details: [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) · [docs/probing.md](docs/probing.md) (representations) · `results/report/REPORT.md` (auto-generated report, on styx).
+
+**1. Observation format decides whether RL can start.** The untrained model can't read an ASCII map (0% success). It can read a text description: 20% greedy, about 46% when sampling. So all training uses text.
 
 ![zero-shot success, grid vs text](results/figures/observation_formats.png)
 
-**2. Both rewards teach the task, in both training seeds.** Greedy success on 50 rooms never seen in training rises from 22% to 72–88% within about 30 GRPO iterations (about 1–2 hours per run on one H200 MIG slice).
+**2. Every reward teaches the task.** Greedy success on 50 unseen rooms rises from 22% to 72–92%. Sparse reward works as well as dense here.
 
 ![training curves](results/figures/training_curves.png)
 
-**3. GRPO only rewrote the second half of the network.** In all four trained models, layers 0–13 are unchanged (CKA with base about 0.99). From layer about 15 on, every model moves far from the base model (CKA about 0.6–0.7). This replicates. The figure shows seed 0.
+**3. The reward leaves no consistent mark on the representation.**
+- **Classifier test:** trained on some seeds and tested on a held-out seed, a classifier can't tell which reward trained a model (32–39%, chance 50%).
+- **Positive control:** the same classifier *can* tell the training stage (82–86%, 18/20 runs right). So the test has the power to detect a real signature.
+- **Other measures agree:** probes, CKA, RSA and update geometry give the same result for distance vs semantic, for 4× stronger shaping, and for dense vs sparse.
+
+![reward vs training stage classifier](results/figures/reward_vs_stage.png)
+
+**4. Controlled test: changing the reward changes the representation no more than re-rolling the sampling.**
+- **The design:** runs forked from a shared warm-up, so they share weights, optimizer state and training rooms.
+- **The result:** branches that differ only in reward are as similar as branches that differ only in sampling seed (CKA 0.89 vs 0.90).
+
+![branching design similarity](results/figures/branching_similarity.png)
+
+**5. Why separately trained runs differ so much: a fragile first update.**
+- **Same start:** identical configs give identical first rollouts.
+- **Then divergence:** after one update, some runs stop using PICKUP and drop to 0% success. One identical rerun never recovered.
+- **The fix:** warm-started runs never collapse, and are far more alike (CKA 0.90 vs 0.75).
+
+![early collapse](results/figures/early_collapse.png)
+
+**6. What RL *does* do, the same way in every run, whatever the reward:**
+- **Shared update directions.** Every run's update lies in a common subspace, mostly the base model's own dominant directions (about 2/3 of the update variance in the top 64 of 3,584 directions).
+- **Where the change happens.** Early and middle layers get a constant offset, and layers 18+ are restructured.
+- **Behavior.** Every model becomes invariant to irrelevant details (e.g. a recolored distractor) and responds more selectively to relevant ones.
 
 ![CKA by layer](results/figures/cka_by_layer.png)
 
-**4. Which reward was used does *not* yet show up reliably in the representations.**
-- **Seed 0** looked like a clear result: probes read the *direction to the target* and the *best next action* significantly better from the distance model.
-- **Seed 1 doesn't replicate it.** There the direction gap significantly **reverses** (−3.4 points). Seed 1 shows other significant differences instead, which seed 0 didn't have.
+**7. The full representation-analysis runbook (Shriaan's spec) confirms it, under stricter controls.**
+Details are in [docs/representation_analysis.md](docs/representation_analysis.md) and the code is in
+[analysis/full/](analysis/full/README.md). It used the existing checkpoints, with no retraining. It added:
+- 7 newly built and validated datasets;
+- behavior on 250 unseen rooms;
+- skill-matched model pairs;
+- held-out-run tests;
+- causal patching.
 
-![distance minus semantic, per seed](results/figures/probe_differences.png)
+The runbook's fixed verdict is **`INCONCLUSIVE`**, only because its sparse autoencoder failed the dead-feature
+quality gate. Every test that ran agrees with finding 3:
+- **Same skill, no reward mark.** All rewards reach 82–84% success, and distance vs semantic models differ no
+  more than same-reward copies (CKA excess −0.03 to +0.02).
+- **The reward classifier is at chance** on held-out runs (0.51, p = 0.35), while training stage (0.81) and
+  run identity (1.00) are easy to detect.
+- **The update directions depend on the shared warm-up, not on the reward.**
+- **The decision state is causal.** Patching the decision-point state from a swapped-mission prompt moves the
+  choice in all 4 tested models (q < 0.05), replicated in the held-out family, with both rewards alike.
 
-![probe accuracy over training, both seeds](results/figures/probe_over_training.png)
+**8. RL leans on the spelled-out directions in the prompt.** With relation words removed (coordinates only),
+trained models fall from 83% to 42% correct first actions, barely above the base model's 40%. Shuffling the
+object order changes nothing (86%). Concept probes collapse the same way.
 
-**5. Seed variance is as large as the reward effect.** Two models trained with the *same* reward but different seeds differ as much (late-layer CKA 0.57 and 0.81) as models trained with different rewards (0.58–0.87). With one or two runs per reward, the representation differences can't be attributed to the reward.
+![runbook learning curves](results/figures/runbook_learning_curves.png)
 
-![same reward vs different reward](results/figures/seed_vs_reward.png)
+**Caveats:**
+- One task, LoRA only, decision-token representation.
+- Small reward effects (a few probe points) can't be excluded.
+- The prompt format does part of the spatial reasoning (finding 8).
 
-**What this means / next:** the robust findings are (2) and (3). Telling reward effects apart from run-to-run variation needs several seeds per reward, a stronger contrast between the rewards, or both. See [docs/probing.md](docs/probing.md) §4–6. Figures are regenerated with `python -m analysis.readme_figures` (after `python -m analysis.seed_compare`).
+**Next steps:**
+- a properly sized SAE (smaller width or many more activations), which would settle the runbook verdict;
+- prompts without relation hints, to see whether RL then has to build spatial representations;
+- rewards that force different *behavior*;
+- 7B partial-observability runs (paused; the history length needs a speed decision).
+
+Figures: `python -m analysis.readme_figures` (→ `results/figures/`). Experiments: `./run.sh <name>` with `experiments/pickupdist_7b_{grpo,grpo_seeds,grpo_strong,noise_floor,branching_warmup,branching}.json` (training) and `experiments/{probing,probing_v2,representation_controls}.json` (analyses).
 
 ## Baseline: a pretrained LLM acting in MiniGrid
 
@@ -62,6 +115,8 @@ results/figures/                      README figures (python -m analysis.readme_
 tests/                                CPU-only tests (no model needed)
 docs/pickupdist_grpo.md               GRPO work: implementation, all code changes, how to run on styx, results
 docs/probing.md                       probing method and results
+experiments/representation_controls.json  the reward-vs-seed analyses (update subspace, perturbation, classifier, compare, report)
+analysis/compare.py, analysis/report.py   factorial reward-vs-seed comparison and the auto-generated REPORT.md
 ```
 
 ## Environment setup on V100 (Tesla V100, sm_70) GPUs

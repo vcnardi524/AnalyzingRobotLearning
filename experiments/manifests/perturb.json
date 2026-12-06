@@ -1,0 +1,18 @@
+{
+ "warm_f0_8": "results/grpo/pickupdist_7b_warm_f0/checkpoints/iter_0008",
+ "branch_f0_distance_r0_40": "results/grpo/pickupdist_7b_branch_f0_distance_r0/checkpoints/iter_0040",
+ "branch_f0_distance_r1_40": "results/grpo/pickupdist_7b_branch_f0_distance_r1/checkpoints/iter_0040",
+ "branch_f0_semantic_r0_40": "results/grpo/pickupdist_7b_branch_f0_semantic_r0/checkpoints/iter_0040",
+ "branch_f0_semantic_r1_40": "results/grpo/pickupdist_7b_branch_f0_semantic_r1/checkpoints/iter_0040",
+ "branch_f0_sparse_r0_40": "results/grpo/pickupdist_7b_branch_f0_sparse_r0/checkpoints/iter_0040",
+ "branch_f0_sparse_r1_40": "results/grpo/pickupdist_7b_branch_f0_sparse_r1/checkpoints/iter_0040",
+ "warm_f1_8": "results/grpo/pickupdist_7b_warm_f1/checkpoints/iter_0008",
+ "branch_f1_distance_r0_40": "results/grpo/pickupdist_7b_branch_f1_distance_r0/checkpoints/iter_0040",
+ "branch_f1_distance_r1_40": "results/grpo/pickupdist_7b_branch_f1_distance_r1/checkpoints/iter_0040",
+ "branch_f1_semantic_r0_40": "results/grpo/pickupdist_7b_branch_f1_semantic_r0/checkpoints/iter_0040",
+ "branch_f1_semantic_r1_40": "results/grpo/pickupdist_7b_branch_f1_semantic_r1/checkpoints/iter_0040",
+ "branch_f1_sparse_r0_40": "results/grpo/pickupdist_7b_branch_f1_sparse_r0/checkpoints/iter_0040",
+ "branch_f1_sparse_r1_40": "results/grpo/pickupdist_7b_branch_f1_sparse_r1/checkpoints/iter_0040",
+ "distance_seed2_rep": "results/grpo/pickupdist_7b_distance_seed2_rep/checkpoints/iter_0032",
+ "semantic_seed2_rep": "results/grpo/pickupdist_7b_semantic_seed2_rep/checkpoints/iter_0032"
+}

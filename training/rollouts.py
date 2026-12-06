@@ -66,7 +66,7 @@ def collect(policy, env: EnvConfig, grpo: GRPOConfig, iteration: int, seed: int)
     group_id = "it<iteration>_seed<env seed>" so groups never merge across iterations.
     """
     policy.gen = GenConfig(temperature=grpo.temperature, top_p=grpo.top_p, reasoning=grpo.reasoning)
-    groups = [(s, f"it{iteration}_seed{s}", seed + 1000 * s + 10_000_000 * iteration)
+    groups = [(s, f"it{iteration}_seed{s}", seed + 1000 * s + 10_000_000 * iteration + 100_003 * grpo.sampling_seed_offset)
               for s in train_seeds(grpo, iteration, seed)]
     return run_groups(env_factory(env, grpo), policy, groups, grpo.k, episode_config(env, grpo.reasoning))
 
