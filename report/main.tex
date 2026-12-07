@@ -1,0 +1,269 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,hyperref}
+\graphicspath{{figures/}}
+% Everything in \todo{} is for the group to write. Remove the macro before submitting.
+\newcommand{\todo}[1]{\textcolor{red}{[\textbf{TODO:} #1]}}
+\newcommand{\E}{\mathbb{E}}
+
+\title{\todo{Title}}
+\author{\todo{Names}}
+\date{CS291K, UCSB}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\todo{4--6 sentences: question, setup, main finding in each view, main limitation.}
+\end{abstract}
+
+\section{Problem Statement and Motivation}
+\todo{Why does it matter whether the reward changes what a model represents, beyond what it does?}
+
+\paragraph{Task.} A task is a POMDP $(\mathcal{S},\mathcal{A},P,r,\Omega,O,T)$ with states $s$, observations $o=O(s)$ and
+horizon $T=49$. In BabyAI PickupDist the agent must pick up the object named by a mission in a $7\times7$ room. The actions
+$\mathcal{A}$ are turn left, turn right, move forward, pick up and drop. The policy $\pi_\theta(a\mid o)$ is a language model
+that reads $o$ as text and writes an action. The environment pays $1-0.9\,t/T$ on success at step $t$, and $0$ otherwise.
+
+\paragraph{Views.} In the \emph{full view}, $o$ lists every object in the room. In the \emph{partial view}, $o$ describes the
+$7\times7$ egocentric field of view, plus the last 4 (observation, action) pairs.
+
+\paragraph{Question.} Let $h_\ell(o;\theta)\in\mathbb{R}^{3584}$ be the residual stream at the last prompt token after layer
+$\ell$. Let $\theta^{R}_i$ be the parameters after training with reward $R$ and seed $i$. Do $h_\ell(\cdot;\theta^{R}_i)$ and
+$h_\ell(\cdot;\theta^{R'}_j)$ differ more when $R\neq R'$ than when $R=R'$?
+
+\section{Related Work}
+\todo{One or two sentences on each, and how we differ.}
+\begin{itemize}
+  \item RL for language models and agents: GRPO \cite{grpo}, GiGPO \cite{gigpo}.
+  \item Reward shaping: potential-based shaping \cite{ng1999}.
+  \item Comparing representations: CKA \cite{cka}, RSA \cite{rsa}, representational convergence and CKNNA \cite{platonic}.
+  \item Environments: BabyAI \cite{babyai}, MiniGrid \cite{minigrid}.
+\end{itemize}
+
+\section{Method}
+\subsection{Rewards}
+Both rewards add a shaping term $F$ to the environment reward.
+
+\textbf{Distance.} Let $d(s)$ be the fewest actions until the agent faces a target, computed by breadth-first search. Then
+$F=0.5\,(\Phi(s_{t+1})-\Phi(s_t))$ with $\Phi(s)=-d(s)/d(s_0)$.
+
+\textbf{Semantic.} $F$ pays for events: first time facing an object that matches the mission ($+0.3$) or shares one attribute
+($+0.1$); picking up a wrong object ($-0.15$ if it shares one attribute, else $-0.3$); dropping a wrong object ($+0.15$).
+
+\subsection{Training}
+We train LoRA adapters \cite{lora} on Qwen2.5-7B-Instruct \cite{qwen} with GRPO. Each iteration samples $K=8$ episodes in each
+of 8 rooms. With returns $G_1,\dots,G_K$ in one room, the episode advantage is
+\begin{equation}
+  A_k=\frac{G_k-\mathrm{mean}(G_{1:K})}{\mathrm{std}(G_{1:K})},
+\end{equation}
+and with $\rho=\pi_\theta/\pi_{\theta_{\mathrm{old}}}$ per token we maximize
+$\E\left[\min\left(\rho A,\ \mathrm{clip}(\rho,0.8,1.2)\,A\right)\right]$. The full-view runs add GiGPO's step-level advantage,
+which compares steps taken from identical states. That needs the observation to be the full state, so the partial-view runs use
+$A_k$ only.
+
+\begin{table}[h]\centering
+\caption{Training settings. The lower block differs between views, so only comparisons \emph{within} a view isolate the reward.}
+\label{tab:settings}
+\begin{tabular}{lcc}\toprule
+ & Full view & Partial view \\\midrule
+Runs & \multicolumn{2}{c}{5 distance + 5 semantic (seeds 0--4)} \\
+LoRA rank / $\alpha$ / learning rate & \multicolumn{2}{c}{64 / 128 / $2\times10^{-5}$} \\
+Minibatch / epochs / KL coefficient & \multicolumn{2}{c}{128 / 1 / 0} \\
+Maximum iterations & \multicolumn{2}{c}{80} \\\midrule
+Advantage & GiGPO & episode \\
+Malformed outputs & trained on & dropped \\
+History in prompt & none & last 4 steps \\
+Iteration analyzed & 32 & 80 \\\bottomrule
+\end{tabular}
+\end{table}
+\todo{Why these hyperparameters? ``First thing we tried'' is an acceptable answer.}
+
+\subsection{Comparing representations}
+All models read the same 480 held-out states (120 rooms, 4 placements each). For centered activation matrices $X,Y$,
+\begin{equation}
+  \mathrm{CKA}(X,Y)=\frac{\lVert X^\top Y\rVert_F^2}{\lVert X^\top X\rVert_F\,\lVert Y^\top Y\rVert_F}.
+\end{equation}
+The \emph{reward gap} is the mean CKA over same-reward pairs of runs minus the mean over cross-reward pairs.
+
+\paragraph{Significance.} The unit of replication is the training run, not the prompt. We recompute the gap for all
+$\binom{10}{5}=252$ ways to split the 10 runs into two groups of 5. The $p$-value is the fraction of splits with a gap at least
+as large as the observed one.
+
+\section{Results}
+Unless noted, success is greedy success on 250 held-out rooms. Intervals are 95\% $t$-intervals over training runs.
+
+\subsection{Both rewards teach the task equally well}
+\begin{figure}[h]\centering
+\includegraphics[width=.95\linewidth]{paper_learning_curves.png}
+\caption{Success on 50 held-out rooms during training. Lines are means over 5 seeds and bands are $\pm1$ standard deviation. The
+full-view semantic curve ends at iteration 32, the last one all 5 seeds reached.}
+\label{fig:learning}
+\end{figure}
+\begin{table}[h]\centering
+\caption{Success on 250 held-out rooms (full view at iteration 32, partial view at iteration 80).}
+\label{tab:success}
+\begin{tabular}{lcccc}\toprule
+ & Untrained & Distance & Semantic & Difference [95\% CI] \\\midrule
+Full view & 0.15 & 0.80 & 0.82 & $-0.02$ [$-0.06$, $0.03$] \\
+Partial view & 0.77 & 0.90 & 0.89 & $+0.01$ [$-0.04$, $0.06$] \\\bottomrule
+\end{tabular}
+\end{table}
+\todo{Interpret.}
+
+\subsection{In the full view, we cannot find the reward inside the model}
+\begin{table}[h]\centering
+\caption{Same-reward vs cross-reward pairs of runs. Gap $>0$ means the reward separates the runs. $p$-values are one-sided and
+not corrected for multiple tests.}
+\label{tab:main}
+\begin{tabular}{lcccccccc}\toprule
+ & \multicolumn{4}{c}{Full view} & \multicolumn{4}{c}{Partial view} \\\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+ & same & cross & gap & $p$ & same & cross & gap & $p$ \\\midrule
+CKA, layer 13 & .972 & .973 & $-.001$ & .65 & .986 & .987 & $-.001$ & .86 \\
+CKA, layer 19 & .812 & .823 & $-.010$ & .60 & .905 & .906 & $-.002$ & .48 \\
+CKA, layer 24 & .802 & .823 & $-.021$ & 1.0 & .841 & .766 & $+.075$ & .016 \\
+CKA, layer 28 & .745 & .768 & $-.023$ & .98 & .804 & .750 & $+.054$ & .032 \\\bottomrule
+\end{tabular}
+\end{table}
+A classifier that predicts the reward of held-out runs from layer 24 scores 0.51 in the full view ($p=0.35$) and 0.58 in the
+partial view ($p=0.24$); chance is 0.5. In the full view, the same kind of classifier separates early from late checkpoints with
+accuracy 0.86 ($p=0.032$), so it can detect a real difference.
+
+\paragraph{One seed would have misled us.} With seed 0, a linear probe decoded the target's direction better from the distance
+model than from the semantic one ($+6.7$ points, 95\% CI $[4.2, 9.0]$ over rooms). With seed 1 the sign flipped ($-3.4$,
+$[-5.8, -0.9]$).
+\todo{Interpret.}
+
+\subsection{RL changes the same parts of the model in every run}
+\begin{figure}[h]\centering
+\includegraphics[width=.7\linewidth]{cka_by_layer.png}
+\caption{CKA between models by layer (full view, seed 0 only, iteration 80). RL changes the state-dependent geometry mostly after
+layer 14, and the two trained models stay closer to each other than to the untrained one.}
+\label{fig:layers}
+\end{figure}
+In the full view at layer 24, the untrained model's top 8 principal directions (of 3584) hold 41\% (distance) and 33\% (semantic) of the state-dependent change
+$h_{24}(\cdot;\theta)-h_{24}(\cdot;\theta_0)$, against 0.2\% for a random 8-dimensional subspace. So RL mostly re-weights directions
+the untrained model already uses. Across all 10 full-view runs, the top-16 directions of the change overlap by 0.60 between runs
+(chance: 0.0045). The weights tell a different story: LoRA updates from different seeds have cosine 0.00, while
+the activation changes they cause have cosine 0.41 (full view) and 0.48 (partial view).
+\todo{Interpret: different weights, similar representations.}
+
+\subsection{What the representation knows, and what the policy uses}
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{paper_know_vs_do.png}
+\caption{Full-view models. Left: a linear probe reads ``the direct route is blocked'' from layer 24, scored only between states at
+the same distance from the target. Middle: how often the policy's first action is right. Right: a probe for the target's direction,
+fitted and tested within one prompt wording. Error bars are 95\% intervals over 10 runs.}
+\label{fig:know}
+\end{figure}
+\paragraph{Known but not used.} Whether the route is blocked can be read from the representation before and after RL (AUC 0.89 in
+both; word patterns in the prompt reach 0.80). RL raises the rate of right first actions from 0.58 to 0.74 when the route is open. When a
+detour is needed, it stays at 0.27 vs 0.29, and the policy takes the straight-line action 66\% of the time.
+
+\paragraph{Not computed.} With only coordinates in the prompt, the target's direction is near chance in the trained models (0.29;
+chance 0.25) and weak in the untrained one (0.38). With the hints it is 0.65 and 0.69. In this probe's terms, the models read the direction from the
+prompt rather than computing it.
+\todo{Interpret. A probe shows what is linearly readable from one token, not everything the model knows.}
+
+\subsection{Exception: the partial-view runs (exploratory)}
+\begin{figure}[h]\centering
+\includegraphics[width=.95\linewidth]{paper_reward_gap.png}
+\caption{Left: the reward gap over training. Right: share of layer-24 variance along the direction from ``target out of view'' to
+``target in view'' states.}
+\label{fig:gap}
+\end{figure}
+In the partial view, runs separate by reward late in training. Most of the gap lies along one direction: whether the target is in
+view. Removing it shrinks the gap from $+0.075$ to $+0.002$. We found this direction by searching these same runs.
+
+These models also fail differently: 70\% of their failed games end because the model keeps writing invalid actions such as
+\texttt{GO\_TO blue box}. We excluded malformed outputs from the partial-view training data.
+\todo{Interpret.}
+
+\subsection{In behavior (1): straight lines, not detours}
+\begin{figure}[h]\centering
+\includegraphics[width=.36\linewidth]{paper_example_blocked_room.png}\hfill
+\includegraphics[width=.62\linewidth]{paper_obstacles.png}
+\caption{Left: a room where the grey ball blocks the direct route. Right: success when the direct route is open or blocked, at the
+same range of solution lengths (5--11 actions). Dots are training runs.}
+\label{fig:obstacles}
+\end{figure}
+A route counts as blocked if removing the non-target objects would shorten the solution by at least 2 actions. Trained full-view
+models solve 72\% of open rooms but 5\% [2, 8] of blocked rooms. In the room in Figure~\ref{fig:obstacles}, all 10 either walk
+into the ball or turn back and forth until time runs out. When full-view models succeed, 86\% of their games are exactly optimal.
+\begin{figure}[h]\centering
+\includegraphics[width=.95\linewidth]{paper_obstacles_training.png}
+\caption{The same comparison in the training games, where actions are sampled and there are many more rooms. Bands are $\pm1$
+standard error over runs.}
+\label{fig:obstrain}
+\end{figure}
+Only 7\% of solvable training rooms are blocked. GRPO learns from differences within a group of 8 attempts. Late in training, only
+11\% of blocked-room groups contain both successes and failures in the full view, against 49\% in the partial view.
+\todo{Interpret. Partial-view models solve more blocked rooms (41\%), but their settings differ too (Table~\ref{tab:settings}).}
+
+\subsection{In behavior (2): two hints carry the skill}
+The prompt states each object's position relative to the agent (``2 steps ahead, 1 step to your left'') and the cell in front
+(``Directly in front of you: \dots''). Both can be computed from the coordinates, which are also given.
+\begin{figure}[h]\centering
+\includegraphics[width=.8\linewidth]{paper_hints.png}
+\caption{Success when hints are deleted from the prompt at test time. Dots are the 10 training runs.}
+\label{fig:hints}
+\end{figure}
+\begin{table}[h]\centering
+\caption{What each hint is for (trained full-view models, mean over 10 runs). The last column pools all steps that face a target.}
+\label{tab:hints}
+\begin{tabular}{lcccc}\toprule
+Prompt & First action optimal & Reaches target & Success & Picks up when facing target \\\midrule
+All hints & 0.87 & 0.82 & 0.81 & 0.99 \\
+No relative positions & 0.48 & 0.29 & 0.29 & 1.00 \\
+No ``in front of you'' line & 0.86 & 0.76 & 0.004 & 0.00 \\
+Neither & 0.40 & 0.07 & 0.001 & 0.00 \\\bottomrule
+\end{tabular}
+\end{table}
+\todo{Interpret. The models never saw prompts without hints in training, so this shows what they rely on, not what they could learn.}
+
+\subsection{In behavior (3): different runs fail in the same rooms}
+\begin{figure}[h]\centering
+\includegraphics[width=.95\linewidth]{paper_same_rooms.png}
+\caption{Every trained model (row) on every held-out room (column).}
+\label{fig:rooms}
+\end{figure}
+Two trained full-view models get the same outcome in 93\% of rooms (69\% if their outcomes were independent). All 10 solve 68\% of
+the rooms, and none solves 12\%. Their LoRA weight updates are nonetheless nearly orthogonal when the seeds differ (cosine 0.00).
+\todo{Interpret.}
+
+\subsection{What did not work}
+\begin{itemize}
+  \item A sparse autoencoder failed our quality check: 76\% of its features never activated (limit: 20\%).
+  \item Swapping one token's state between models flipped 0.1--0.2\% of decisions, even within one model, so the test had no power.
+  \item Some full-view runs collapsed early: after the first updates they stopped using the pickup action, and one never recovered.
+\end{itemize}
+
+\section{Limitations}
+\begin{itemize}
+  \item The views differ in more than observability (Table~\ref{tab:settings}), so we cannot attribute differences between them to it.
+  \item The obstacle and hint analyses were chosen after we had seen the models' games, so they are exploratory too.
+  \item Only 16 solvable held-out rooms have a blocked route.
+  \item Finding no reward effect does not prove there is none. Our intervals for success rule out differences above about 6 points.
+  \item One task, one base model, LoRA only, one token position, 5 seeds per condition.
+\end{itemize}
+
+\section{Conclusion and Future Work}
+\todo{What did you learn? Future work: train with more blocked rooms; train without the hints; match the settings across views;
+confirm the partial-view direction on new seeds.}
+
+\section{Project Retrospective}
+\todo{Did the goals change since the proposal? Biggest challenge? Most pleased with? What would you do differently?}
+
+\begin{thebibliography}{99}
+\bibitem{grpo} Z. Shao et al. DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models. arXiv:2402.03300, 2024.
+\bibitem{gigpo} L. Feng et al. Group-in-Group Policy Optimization for LLM Agent Training. arXiv:2505.10978, 2025.
+\bibitem{ng1999} A. Ng, D. Harada, S. Russell. Policy Invariance under Reward Transformations. ICML, 1999.
+\bibitem{cka} S. Kornblith et al. Similarity of Neural Network Representations Revisited. ICML, 2019.
+\bibitem{rsa} N. Kriegeskorte, M. Mur, P. Bandettini. Representational Similarity Analysis. Frontiers in Systems Neuroscience, 2008.
+\bibitem{platonic} M. Huh et al. The Platonic Representation Hypothesis. ICML, 2024.
+\bibitem{babyai} M. Chevalier-Boisvert et al. BabyAI: A Platform to Study the Sample Efficiency of Grounded Language Learning. ICLR, 2019.
+\bibitem{minigrid} M. Chevalier-Boisvert et al. Minigrid \& Miniworld. NeurIPS Datasets and Benchmarks, 2023.
+\bibitem{lora} E. Hu et al. LoRA: Low-Rank Adaptation of Large Language Models. ICLR, 2022.
+\bibitem{qwen} Qwen Team. Qwen2.5 Technical Report. arXiv:2412.15115, 2024.
+\end{thebibliography}
+\end{document}

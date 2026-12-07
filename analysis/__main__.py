@@ -114,7 +114,7 @@ WRAPPED = {"extract": "analysis.extract_all", "perturb": "analysis.perturb", "up
            "reward_signature": "analysis.reward_signature", "compare": "analysis.compare", "report": "analysis.report",
            "full_gpu": "analysis.full.gpu", "full_analyze": "analysis.full.analyze",
            "full_partial": "analysis.full.partial", "full_stitch": "analysis.full.stitch",
-           "full_steer": "analysis.full.steer"}
+           "full_steer": "analysis.full.steer", "full_hints": "analysis.full.hints"}
 
 
 def run_wrapped(mode: str, options: dict, out: str) -> None:
