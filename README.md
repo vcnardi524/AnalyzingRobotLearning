@@ -19,6 +19,8 @@ represent an obstacle without acting on it. The report template is
 - **Scale:** 28 full-view training runs (below) plus 10 partial-view runs (5 seeds per reward). Full view: 5 seeds per reward, a 4× stronger contrast, a controlled branching design, and identical-config reruns.
 - **Analysis:** hidden states of every model probed on the same 2,445 game states.
 
+**Everything in one place:** [docs/PROJECT_REFERENCE.md](docs/PROJECT_REFERENCE.md) has every result, from a 30-second answer to per-run numbers, and how far to trust each.
+
 Details: [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) · [docs/probing.md](docs/probing.md) (representations) · `results/report/REPORT.md` (auto-generated report, on styx).
 
 The same analyses on the 1.5B runs (full view: distance vs semantic; partial view: trained vs base, with trajectory probe states): [docs/probing_1p5b.md](docs/probing_1p5b.md).
