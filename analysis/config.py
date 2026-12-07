@@ -22,9 +22,9 @@ ANALYSIS_MODES = ("probe", "reprobe", "seed_compare",
                   # standalone analysis modules wrapped as modes (analysis/__main__.py WRAPPED); settings in "options"
                   "extract", "perturb", "update_subspace", "reward_signature", "compare", "report", "probe_geometry", "cka_matrix",
                   # representation-analysis runbook (analysis/full): GPU stages and CPU analyses
-                  "full_gpu", "full_analyze")
-MODEL_MODES = ("probe", "extract", "perturb", "full_gpu")  # the modes that load the LLM (need a GPU)
-REWARDS = ("distance", "semantic")  # the two GRPO models the 7B probes compare (the default train_runs keys)
+                  "full_gpu", "full_analyze", "full_partial", "full_stitch", "full_steer", "full_hints")
+MODEL_MODES = ("probe", "extract", "perturb", "full_gpu", "full_stitch", "full_steer", "full_hints")  # the modes that load the LLM (need a GPU)
+REWARDS = ("distance", "semantic")  # the two GRPO models every probe compares
 VIEWS = ("full", "partial")
 
 

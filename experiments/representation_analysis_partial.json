@@ -1,0 +1,190 @@
+{
+  "description": "Representation analysis of the 7B PARTIAL-VIEW runs: 3 distance (pickupdist_7b_partial) vs 3 semantic (pickupdist_7b_partial_semantic)",
+  "notes": "analysis/full/partial.py. Datasets re-rendered in the partial prompt format (ARL_PROMPT_FORMAT=partial_text) from the same states as the full-view runbook run. Submit with --tag 20261201T185738Z_c630cca. Order: plan (python -m analysis.full.partial --stage plan) -> behavior_eval + extract_all -> patching_run -> analysis_* -> report.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_partial"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 16,
+    "mem": null,
+    "time": "2:00:00"
+  },
+  "runs": [
+    {
+      "name": "behavior_eval",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "behavior",
+          "selection": "results/representation_analysis_partial_20261201T185738Z_c630cca/frozen_inputs/selection.json",
+          "dataset_root": "results/representation_analysis_partial_20261201T185738Z_c630cca/datasets",
+          "gpu_mem": "0.85"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "6:00:00"
+      }
+    },
+    {
+      "name": "extract_all",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "extract",
+          "selection": "results/representation_analysis_partial_20261201T185738Z_c630cca/frozen_inputs/selection.json",
+          "dataset_root": "results/representation_analysis_partial_20261201T185738Z_c630cca/datasets",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "8:00:00"
+      }
+    },
+    {
+      "name": "patching_run",
+      "analysis": {
+        "mode": "full_gpu",
+        "options": {
+          "stage": "patching",
+          "selection": "results/representation_analysis_partial_20261201T185738Z_c630cca/frozen_inputs/selection.json",
+          "dataset_root": "results/representation_analysis_partial_20261201T185738Z_c630cca/datasets",
+          "batch_size": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "10:00:00"
+      }
+    },
+    {
+      "name": "analysis_behavior",
+      "analysis": {
+        "mode": "full_partial",
+        "options": {
+          "root": "results/representation_analysis_partial_20261201T185738Z_c630cca",
+          "stage": "behavior"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "0:30:00"
+      }
+    },
+    {
+      "name": "analysis_similarity",
+      "analysis": {
+        "mode": "full_partial",
+        "options": {
+          "root": "results/representation_analysis_partial_20261201T185738Z_c630cca",
+          "stage": "similarity"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "3:00:00"
+      }
+    },
+    {
+      "name": "analysis_classifier",
+      "analysis": {
+        "mode": "full_partial",
+        "options": {
+          "root": "results/representation_analysis_partial_20261201T185738Z_c630cca",
+          "stage": "classifier"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "3:00:00"
+      }
+    },
+    {
+      "name": "analysis_probes",
+      "analysis": {
+        "mode": "full_partial",
+        "options": {
+          "root": "results/representation_analysis_partial_20261201T185738Z_c630cca",
+          "stage": "probes"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "3:00:00"
+      }
+    },
+    {
+      "name": "analysis_sensitivity",
+      "analysis": {
+        "mode": "full_partial",
+        "options": {
+          "root": "results/representation_analysis_partial_20261201T185738Z_c630cca",
+          "stage": "sensitivity"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "1:00:00"
+      }
+    },
+    {
+      "name": "analysis_patching",
+      "analysis": {
+        "mode": "full_partial",
+        "options": {
+          "root": "results/representation_analysis_partial_20261201T185738Z_c630cca",
+          "stage": "patching"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "0:30:00"
+      }
+    },
+    {
+      "name": "report",
+      "analysis": {
+        "mode": "full_partial",
+        "options": {
+          "root": "results/representation_analysis_partial_20261201T185738Z_c630cca",
+          "stage": "report"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "0:30:00"
+      }
+    }
+  ]
+}

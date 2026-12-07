@@ -1,7 +1,11 @@
 # AnalyzingRobotLearning
 Analyzing how RL used to train agentic models changes the model's representation space. Class Project for CS291K-UCSB
 
-## Current state (2026-11-29)
+## Current state (2026-12-06)
+
+**In short:** in the full view, we can't find the reward inside the trained models. RL mostly re-weights directions the untrained
+model already uses, and the models can represent an obstacle without acting on it. The report template is
+[report/main.tex](report/main.tex).
 
 **The question:** does the *kind of reward* used in RL change what an LLM agent represents internally?
 
@@ -11,7 +15,7 @@ Analyzing how RL used to train agentic models changes the model's representation
 - **Rewards compared:**
   - two dense rewards: `distance` (reward progress toward the target) and `semantic` (reward engaging objects that match the mission);
   - plain sparse success.
-- **Scale:** 28 training runs in total: 5 seeds per reward, a 4× stronger contrast, a controlled branching design, and identical-config reruns.
+- **Scale:** 28 full-view training runs (below) plus 10 partial-view runs (5 seeds per reward). Full view: 5 seeds per reward, a 4× stronger contrast, a controlled branching design, and identical-config reruns.
 - **Analysis:** hidden states of every model probed on the same 2,445 game states.
 
 Details: [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) · [docs/probing.md](docs/probing.md) (representations) · `results/report/REPORT.md` (auto-generated report, on styx).
@@ -73,24 +77,61 @@ quality gate. Every test that ran agrees with finding 3:
 - **The decision state is causal.** Patching the decision-point state from a swapped-mission prompt moves the
   choice in all 4 tested models (q < 0.05), replicated in the held-out family, with both rewards alike.
 
-**8. RL leans on the spelled-out directions in the prompt.** With relation words removed (coordinates only),
-trained models fall from 83% to 42% correct first actions, barely above the base model's 40%. Shuffling the
-object order changes nothing (86%). Concept probes collapse the same way.
+**8. The full-view skill rests on two hints in the prompt.** The prompt states each object's relative position ("2 steps ahead")
+and what is "directly in front of you". Both can be computed from the coordinates it also gives. Mean of the 10 independent runs
+(iteration 32) over 250 held-out rooms, with hints deleted at test time:
 
-![runbook learning curves](results/figures/runbook_learning_curves.png)
+| prompt | reaches the target | picks up when facing it | success |
+|---|---|---|---|
+| all hints | 82% | 99% | 81% |
+| no relative positions | 29% | 100% | 29% |
+| no "in front of you" line | 76% | 0% | 0.4% |
+| neither (coordinates only) | 7% | 0% | 0.1% |
+
+The models never trained without hints, so this shows what they rely on, not what they could learn.
+
+![hints](results/figures/paper_hints.png)
+
+**9. The models represent obstacles but don't act on them (exploratory).**
+- **Represented:** "an object blocks the direct route" is readable from layer 24 before and after RL (AUC 0.89 between states at equal
+  distance; word patterns in the prompt alone reach 0.80).
+- **Not used:** right first actions rise from 58% to 74% on open routes, but only from 27% to 29% when a detour is needed. Trained
+  models solve 72% of open rooms and 5% of blocked ones at the same distances (16 blocked rooms).
+- **Not computed:** with coordinates only, a probe reads the target's direction at 29% (chance 25%), against 65% with the hints.
+
+![known, not used, not computed](results/figures/paper_know_vs_do.png)
+
+**10. In the partial-view setup, runs do separate by reward late in training (exploratory).**
+- **The gap:** layer-24 CKA gap +0.075 (run-level p = 0.016) at iteration 80, not significant up to iteration 32. Most of it lies on one direction, "is the target
+  in view?": 55% of layer-24 variance after distance training, 31% after semantic, 24% untrained.
+- **How sure we are:** we found that direction by searching these same runs, and a classifier can't name a held-out run's reward
+  (0.58, p = 0.24).
+- **Steering:** pushing along the direction changes the top action 2.5–8.7× as often as a random push.
+- **Not evidence that partial observability is the cause.** The views also differ in credit assignment (GiGPO vs episode-level), in
+  malformed outputs (trained on vs dropped) and in history (none vs 4 steps).
+- **Failures:** 70% of the trained models' failed games end on invalid actions such as `GO_TO blue box`.
+
+![reward gap](results/figures/paper_reward_gap.png)
+
+**11. Different weights, similar models.** LoRA updates from different seeds have cosine about 0, yet two full-view models get the same
+result in 93% of rooms (69% if independent). In the full view, 33–41% of the state-dependent change at layer 24 lies in the untrained
+model's top 8 of 3,584 directions.
+
+![same rooms fail](results/figures/paper_same_rooms.png)
+
+Details: [docs/representation_analysis.md](docs/representation_analysis.md).
 
 **Caveats:**
-- One task, LoRA only, decision-token representation.
-- Small reward effects (a few probe points) can't be excluded.
-- The prompt format does part of the spatial reasoning (finding 8).
+- One task, one base model, LoRA only, one token position, 5 seeds per condition.
+- Finding no reward effect doesn't prove there is none. For success, the 95% intervals rule out differences above about 6 points.
+- Findings 8–10 were chosen after looking at the models, and their p-values are not corrected for multiple tests.
 
 **Next steps:**
-- a properly sized SAE (smaller width or many more activations), which would settle the runbook verdict;
-- prompts without relation hints, to see whether RL then has to build spatial representations;
-- rewards that force different *behavior*;
-- 7B partial-observability runs (paused; the history length needs a speed decision).
+- rerun the full view with the partial-view settings, so only observability differs;
+- confirm the "target in view?" direction on new seeds;
+- train with more blocked rooms, and without the hints.
 
-Figures: `python -m analysis.readme_figures` (→ `results/figures/`). Experiments: `./run.sh <name>` with `experiments/pickupdist_7b_{grpo,grpo_seeds,grpo_strong,noise_floor,branching_warmup,branching}.json` (training) and `experiments/{probing,probing_v2,representation_controls}.json` (analyses).
+Figures: `python -m analysis.readme_figures` and `python -m analysis.full.paper_figures` (→ `results/figures/`). Experiments: `./run.sh <name>` with `experiments/pickupdist_7b_{grpo,grpo_seeds,grpo_strong,noise_floor,branching_warmup,branching}.json` (training) and `experiments/{probing,probing_v2,representation_controls}.json` (analyses).
 
 ## Baseline: a pretrained LLM acting in MiniGrid
 

@@ -7,6 +7,7 @@ state, never trusted from a file.
 
 from __future__ import annotations
 
+import os
 import re
 from collections import deque
 
@@ -28,6 +29,12 @@ RIGHT = {0: (0, 1), 1: (-1, 0), 2: (0, -1), 3: (1, 0)}
 _MISSION = re.compile(r"^pick up (a|the) (?:(red|green|blue|purple|yellow|grey) )?(ball|box|key|object)$")
 _OBJ = {"ball": Ball, "box": Box, "key": Key}
 SCHEMA_VERSION = 1
+# Prompt format of the datasets: "full_text" (the main GRPO runs: whole room, no history) or "partial_text"
+# (pickupdist_7b_partial*: the 7x7 egocentric view as text, history_format pairs, history_len 4; a probe state is
+# step 0, so its history is empty). Chosen per run directory with ARL_PROMPT_FORMAT.
+PROMPT_FORMAT = os.environ.get("ARL_PROMPT_FORMAT", "full_text")
+if PROMPT_FORMAT not in ("full_text", "partial_text"):
+    raise ValueError(f"ARL_PROMPT_FORMAT must be full_text or partial_text, got {PROMPT_FORMAT!r}")
 
 
 def bucket(d: int | None) -> str:
@@ -94,8 +101,17 @@ def env_for(rec: dict) -> ShapedEnv:
     return env
 
 
+def partial_obs(env: ShapedEnv):
+    from environments.minigrid_wrapper import _to_agent_obs
+
+    return _to_agent_obs(env.u.gen_obs())  # MiniGrid's own egocentric view (occlusion included)
+
+
 def render_messages(env: ShapedEnv) -> list[dict]:
     u = env.u
+    if PROMPT_FORMAT == "partial_text":
+        return build_messages(u.mission, encode(partial_obs(env), "text"), [], 0, ACTIONS, False, history_len=4,
+                              obs_format="text", history_format="pairs")
     obs = env._obs({"mission": u.mission})
     return build_messages(u.mission, encode(obs, "full_text"), [], 0, ACTIONS, False,
                           obs_format="full_text", history_format="none")
@@ -219,6 +235,13 @@ def compute_labels(env: ShapedEnv) -> dict:
                 opt.append(name)
         opt = sorted(opt)
 
+    visible = None
+    if PROMPT_FORMAT == "partial_text":  # is any target inside the agent's (occluded) 7x7 view?
+        from minigrid.core.constants import IDX_TO_COLOR, IDX_TO_OBJECT
+
+        img = partial_obs(env).image
+        seen = {(IDX_TO_OBJECT[int(c[0])], IDX_TO_COLOR[int(c[1])]) for row in img for c in row}
+        visible = any((o["type"], o["color"]) in seen for o in targets)
     dwd, _ = bfs(env, tpos, cleared=wpos)
     blocked = (rd is None and dwd is not None) or (rd is not None and dwd is not None and dwd <= rd - 2)
     n = len(targets)
@@ -239,6 +262,7 @@ def compute_labels(env: ShapedEnv) -> dict:
         "unique_optimal_action": opt[0] if len(opt) == 1 else None,
         "distance_without_distractors": dwd,
         "route_blocked": bool(blocked),
+        **({"target_visible": visible} if PROMPT_FORMAT == "partial_text" else {}),
     }
 
 

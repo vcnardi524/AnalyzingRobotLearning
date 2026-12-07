@@ -71,6 +71,25 @@ Run names are fixed, because later stages read earlier stages' outputs by name:
 | `analyze.py` | behavior fairness and matching, CKA/RSA, update subspace, probes, held-out-run classifier, sensitivity, wording, patching statistics |
 | `sae.py` | Fixed SAE (Top-K, width 8×3584, K pilot, 3 seeds, quality gates, f0 → f1 reward-feature replication) |
 | `report.py` | validation checks, evidence matrix, fixed decision rule → `report/REPORT.md` |
+| `cknna.py` | CKNNA and mutual k-NN alignment (Huh et al. 2024): local-neighbourhood similarity between models |
+| `reward_axis.py` | shift-or-same tests: decision agreement, CKA per layer and iteration, update cosine, decision subspace vs rest, the target-visibility axis with controls (exact run-level permutations) |
+| `stitch.py` | cross-model stitching: donor state -> orthogonal rotation + global scale -> recipient, on held-out patching pairs |
+| `transfer.py` | representation-level stitching: one model's probes and action readout applied to another model's rotated states |
+| `steer.py` | activation steering along the "target visible?" axis (every token, layer 24) against a random direction |
+| `timecourse.py` | per-iteration comparisons (reward gap, nearest-neighbour clustering, drift, visibility axis, agreement, success) |
+| `why.py` | mechanism checks: reward signal vs visibility in the training rollouts, amplification of base-model features, similarity from weights to activations to decisions |
+| `games.py`, `game_findings.py` | replay every saved evaluation and training game: obstacles, loops, efficiency, shared failures, invalid actions |
+| `hints.py`, `hint_findings.py` | whole full-view games with prompt hints removed, and what each hint is used for |
+| `know_vs_do.py` | is "route blocked" / target direction in the representation, and does the policy act on it? |
+| `paper_figures.py` | report and slide figures (`results/figures/paper_*.png`) |
+| `conclusive.py` | no-training checks: robustness of the visibility effect, drift control, whole-episode behavior, LoRA weight space |
+| `partial.py` | the same analyses for the partial-view runs (distance vs semantic, independent seeds): plan, behavior, CKA/RSA, classifier, probes, edits, patching stats, CKNNA, report |
+
+**Partial-view prompts.** `ARL_PROMPT_FORMAT=partial_text` makes `state.py` render the partial text view with a
+4-step history (step 0, so the history is empty), exactly as the runs `experiments/pickupdist_7b_partial*.json`
+saw it. It also adds the label `target_visible`. Experiments: `representation_analysis_partial` (3 vs 3) and
+`representation_analysis_partial5` (5 vs 5). The 3-vs-3 result is in
+`results/representation_analysis_partial_<RUN_ID>/report/REPORT.md`.
 
 ## Deviations from the runbook text (all also written into the manifests)
 

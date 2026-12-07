@@ -309,10 +309,12 @@ def run_behavior(args):
     from training.rollouts import LoRAVLLMPolicy, evaluate
 
     sel = json.load(open(args.selection))
-    env = EnvConfig(id="BabyAI-PickupDist-v0", obs_format="full_text", history_format="none", max_steps=49,
-                    allowed_actions=list(ACTIONS))
+    e = sel.get("env", {"obs_format": "full_text", "history_format": "none", "history_len": None})
+    env = EnvConfig(id="BabyAI-PickupDist-v0", obs_format=e["obs_format"], history_format=e["history_format"],
+                    history_len=e.get("history_len"), max_steps=49, allowed_actions=list(ACTIONS))
     grpo = GRPOConfig(eval_seeds="1000-1249", lora_rank=64, vllm_gpu_memory_utilization=args.gpu_mem)
-    model_cfg = ModelConfig(id=MODEL_ID, backend="vllm", dtype="bfloat16", max_model_len=2048)
+    model_cfg = ModelConfig(id=MODEL_ID, backend="vllm", dtype="bfloat16",
+                            max_model_len=2048 if e["obs_format"] == "full_text" else 8192)
     policy = LoRAVLLMPolicy(model_cfg, grpo, seed=0)
     out = os.path.join(args.out, "behavior")
     os.makedirs(out, exist_ok=True)
