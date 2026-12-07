@@ -106,3 +106,20 @@ def test_redraw_from_saved(fake_root, tmp_path):
     out2 = str(tmp_path / "redraw")
     cka_matrix.main(["--from", out, "--out", out2, "--threshold", "50", "--png-layers", "1"])
     assert os.path.exists(os.path.join(out2, "groups_thr50.json"))
+
+
+def test_layer_without_variation(fake_root, tmp_path):
+    """Layer 0 is constant when every prompt ends in the same token: CKA is undefined there and must not spoil the rest."""
+    root = tmp_path / "root"
+    shutil.copytree(fake_root, root)
+    for tag in ("s0", "s1"):
+        for f in (root / tag / "hidden").iterdir():
+            h = np.load(f)
+            h[:, 0] = 1
+            np.save(f, h)
+    out = str(tmp_path / "out")
+    cka_matrix.main(["--root", str(root), "--tags", "s0,s1", "--out", out, "--png-layers", "2"])
+    C = np.array(json.load(open(os.path.join(out, "cka_matrix.json")))["cka"])
+    assert np.isnan(C[0]).all() and np.isfinite(C[1:]).all()
+    g = json.load(open(os.path.join(out, "groups_thr80.json")))
+    assert g["hh"]["mean"][0] is None and g["hh"]["mean"][2] is not None
