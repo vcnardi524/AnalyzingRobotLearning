@@ -1,0 +1,40 @@
+{
+  "description": "Fourth retry file for representation_analysis_shriaan: patching statistics on the batch-independent patching retry",
+  "notes": "analysis_patching_retry1 reads patching_run_retry1 (accepted_attempts.json -> patching_gpu); analysis_patching read the failed first patching run.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_analyze"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 16,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "analysis_patching_retry1",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "patching"
+        }
+      },
+      "slurm": {
+        "gpus": 0,
+        "gpu_type": null,
+        "cpus": 16,
+        "time": "1:00:00"
+      }
+    }
+  ]
+}

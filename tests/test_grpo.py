@@ -54,15 +54,30 @@ def test_build_samples_attempts_and_zero_advantage():
                              drop_zero_advantage=False)) == 4
 
 
-def test_invalid_attempts_are_dropped_by_default():
-    # successful episode: the malformed output at step 0 must NOT be trained (it would be reinforced);
-    # the valid retry right after it still is
+def test_invalid_attempts_drop():
+    # successful episode: the malformed output at step 0 is not trained; the valid retry right after it is
     trajs = [_traj("a", 0, True, 1.0, attempts_per_step=[(False, True), (True,)]),
              _traj("a", 1, False, 0.0, attempts_per_step=[(False, True)])]
-    samples = build_samples(trajs, [1.0, -1.0])
+    samples = build_samples(trajs, [1.0, -1.0], invalid_attempts="drop")
     assert all(s.parse_ok for s in samples)
     assert [(s.rollout_idx, s.t, s.attempt) for s in samples] == [(0, 0, 1), (0, 1, 0), (1, 0, 1)]
-    assert TC.GRPOConfig().invalid_attempts == "drop"
+
+
+def test_invalid_attempts_are_penalized_by_default():
+    # a malformed output is pushed DOWN whatever the episode did: in a successful episode (where
+    # episode_advantage would reinforce it), in a failed one, and in a step whose own advantage is 0
+    trajs = [_traj("a", 0, True, 1.0, attempts_per_step=[(False, True), (True,)]),
+             _traj("a", 1, False, 0.0, attempts_per_step=[(False, True)]),
+             _traj("a", 2, False, 0.0, attempts_per_step=[(False, True)])]
+    samples = build_samples(trajs, [1.0, -1.0, 0.0])
+    got = [(s.rollout_idx, s.t, s.attempt, s.advantage) for s in samples]
+    assert got == [(0, 0, 0, -1.0), (0, 0, 1, 1.0), (0, 1, 0, 1.0),
+                   (1, 0, 0, -1.0), (1, 0, 1, -1.0),
+                   (2, 0, 0, -1.0)]  # the valid retry of the zero-advantage step is still skipped
+    assert [s.advantage for s in build_samples(trajs[:1], [1.0], invalid_penalty=0.5)][0] == -0.5
+    assert TC.GRPOConfig().invalid_attempts == "penalize" and TC.GRPOConfig().invalid_penalty == 1.0
+    with pytest.raises(ConfigError):
+        TC.GRPOConfig(invalid_penalty=0.0).validate("x")
 
 
 def test_build_samples_rejects_trajectories_without_tokens():
@@ -89,7 +104,7 @@ def test_example_config_validates():
         assert model.id == "Qwen/Qwen2.5-7B-Instruct" and slurm.cluster == "styx" and slurm.mem is None
         assert r["seed"] == (1 if r["name"].endswith("seed1") else 0)
         assert 0 in grpo.checkpoints() and grpo.iterations in grpo.checkpoints()
-        assert grpo.invalid_attempts == "drop"
+        assert grpo.invalid_attempts == "penalize" and env.answer_example == "move_forward"
 
 
 def test_runs_differ_only_in_shaping_and_seed():

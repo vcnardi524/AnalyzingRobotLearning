@@ -1,0 +1,237 @@
+{
+  "description": "Salaar's reward-vs-seed analyses (experiments/representation_controls.json) on the 1.5B GRPO runs, full and partial view",
+  "notes": "Inputs: the hidden states of experiments/probing_1p5b_full.json and probing_1p5b_partial.json (submit everything except the two perturb runs with --after <their job ids>; the perturb runs only need the checkpoints). Comparison point: iteration 80 for every run (the 7B used 32, where it had plateaued; the 1.5B plateaus by 64-80). Full view: distance vs semantic, 3 seeds, so every 7B analysis applies except the strong / noise / branching designs (no such 1.5B runs). Partial view: distance only, so the reward tests (reward_signature label reward, compare) do not apply; each run is compared with the base model and with the other seeds instead (seed_compare 'trained vs base', update_subspace overlap between seeds, stage classifier, probes vs base). CPU runs go to the batch partition.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "dtype": "float16"
+  },
+  "analysis": {
+    "mode": "compare"
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "batch",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 8,
+    "mem": "48G",
+    "time": "8:00:00"
+  },
+  "runs": [
+    {
+      "name": "full_reprobe_s0",
+      "analysis": {
+        "mode": "reprobe",
+        "source": "results/probing_1p5b_full/s0",
+        "device": "cpu"
+      },
+      "notes": "all concepts incl. the harder semantic (and, partial, memory) ones + cluster-bootstrap tests per seed (docs/probing.md section 3)"
+    },
+    {
+      "name": "full_reprobe_s1",
+      "analysis": {
+        "mode": "reprobe",
+        "source": "results/probing_1p5b_full/s1",
+        "device": "cpu"
+      },
+      "notes": "all concepts incl. the harder semantic (and, partial, memory) ones + cluster-bootstrap tests per seed (docs/probing.md section 3)"
+    },
+    {
+      "name": "full_reprobe_s2",
+      "analysis": {
+        "mode": "reprobe",
+        "source": "results/probing_1p5b_full/s2",
+        "device": "cpu"
+      },
+      "notes": "all concepts incl. the harder semantic (and, partial, memory) ones + cluster-bootstrap tests per seed (docs/probing.md section 3)"
+    },
+    {
+      "name": "full_seed_compare",
+      "analysis": {
+        "mode": "seed_compare",
+        "device": "cpu",
+        "sources": [
+          "results/probing_1p5b_full/s0:80",
+          "results/probing_1p5b_full/s1:80",
+          "results/probing_1p5b_full/s2:80"
+        ]
+      },
+      "notes": "CKA: same reward/different seed vs different reward, and every model vs base (section 4.2)"
+    },
+    {
+      "name": "partial_reprobe_s0",
+      "analysis": {
+        "mode": "reprobe",
+        "source": "results/probing_1p5b_partial/s0",
+        "device": "cpu"
+      },
+      "notes": "all concepts incl. the harder semantic (and, partial, memory) ones + cluster-bootstrap tests per seed (docs/probing.md section 3)"
+    },
+    {
+      "name": "partial_reprobe_s1",
+      "analysis": {
+        "mode": "reprobe",
+        "source": "results/probing_1p5b_partial/s1",
+        "device": "cpu"
+      },
+      "notes": "all concepts incl. the harder semantic (and, partial, memory) ones + cluster-bootstrap tests per seed (docs/probing.md section 3)"
+    },
+    {
+      "name": "partial_reprobe_s2",
+      "analysis": {
+        "mode": "reprobe",
+        "source": "results/probing_1p5b_partial/s2",
+        "device": "cpu"
+      },
+      "notes": "all concepts incl. the harder semantic (and, partial, memory) ones + cluster-bootstrap tests per seed (docs/probing.md section 3)"
+    },
+    {
+      "name": "partial_seed_compare",
+      "analysis": {
+        "mode": "seed_compare",
+        "device": "cpu",
+        "sources": [
+          "results/probing_1p5b_partial/s0:80",
+          "results/probing_1p5b_partial/s1:80",
+          "results/probing_1p5b_partial/s2:80"
+        ]
+      },
+      "notes": "CKA: same reward/different seed vs different reward, and every model vs base (section 4.2)"
+    },
+    {
+      "name": "full_update_subspace",
+      "analysis": {
+        "mode": "update_subspace",
+        "options": {
+          "root": "results/probing_1p5b_full",
+          "tags": "s0,s1,s2",
+          "rewards": "distance,semantic",
+          "iteration": "80",
+          "probe_layers": "20,24,28"
+        }
+      },
+      "notes": "shared RL update across runs (section 5)"
+    },
+    {
+      "name": "full_reward_signature",
+      "analysis": {
+        "mode": "reward_signature",
+        "options": {
+          "root": "results/probing_1p5b_full",
+          "tags": "s0,s1,s2",
+          "rewards": "distance,semantic",
+          "iteration": "80",
+          "label": "reward"
+        }
+      },
+      "notes": "held-out-seed reward classifier (section 7); 3 seeds -> 6 null labelings, min p = 1/7"
+    },
+    {
+      "name": "full_stage_control",
+      "analysis": {
+        "mode": "reward_signature",
+        "options": {
+          "root": "results/probing_1p5b_full",
+          "tags": "s0,s1,s2",
+          "rewards": "distance,semantic",
+          "iteration": "80",
+          "early": "4",
+          "label": "stage"
+        }
+      },
+      "notes": "held-out-seed classifier of training stage (iteration 4 vs 80); the positive control (partial: the main test vs base)"
+    },
+    {
+      "name": "partial_update_subspace",
+      "analysis": {
+        "mode": "update_subspace",
+        "options": {
+          "root": "results/probing_1p5b_partial",
+          "tags": "s0,s1,s2",
+          "rewards": "distance",
+          "iteration": "80",
+          "probe_layers": "20,24,28"
+        }
+      },
+      "notes": "shared RL update across runs (section 5)"
+    },
+    {
+      "name": "partial_stage_control",
+      "analysis": {
+        "mode": "reward_signature",
+        "options": {
+          "root": "results/probing_1p5b_partial",
+          "tags": "s0,s1,s2",
+          "rewards": "distance",
+          "iteration": "80",
+          "early": "4",
+          "label": "stage"
+        }
+      },
+      "notes": "held-out-seed classifier of training stage (iteration 4 vs 80); the positive control (partial: the main test vs base)"
+    },
+    {
+      "name": "full_compare_main",
+      "analysis": {
+        "mode": "compare",
+        "options": {
+          "design": "main",
+          "root": "results/probing_1p5b_full",
+          "tags": "s0,s1,s2",
+          "iteration": "80"
+        }
+      },
+      "notes": "factorial comparison: CKA/RSA/overlap by factor, signature reliability, probe effects (section 8)"
+    },
+    {
+      "name": "full_perturb",
+      "analysis": {
+        "mode": "perturb",
+        "options": {
+          "manifest": "experiments/manifests/1p5b_full_iter80.json",
+          "model": "Qwen/Qwen2.5-1.5B-Instruct",
+          "dtype": "float16",
+          "view": "full",
+          "answer_example": "neutral",
+          "n_states": "400",
+          "batch_size": "8"
+        }
+      },
+      "slurm": {
+        "partition": "gpu",
+        "gpus": 1,
+        "gpu_type": null,
+        "cpus": 6,
+        "mem": "48G",
+        "time": "4:00:00"
+      },
+      "notes": "representation + action sensitivity to controlled edits, base + every run at iteration 80 (section 6)"
+    },
+    {
+      "name": "partial_perturb",
+      "analysis": {
+        "mode": "perturb",
+        "options": {
+          "manifest": "experiments/manifests/1p5b_partial_iter80.json",
+          "model": "Qwen/Qwen2.5-1.5B-Instruct",
+          "dtype": "float16",
+          "view": "partial",
+          "answer_example": "neutral",
+          "n_states": "400",
+          "batch_size": "8"
+        }
+      },
+      "slurm": {
+        "partition": "gpu",
+        "gpus": 1,
+        "gpu_type": null,
+        "cpus": 6,
+        "mem": "48G",
+        "time": "4:00:00"
+      },
+      "notes": "representation + action sensitivity to controlled edits, base + every run at iteration 80 (section 6); partial: edits replayed through the history, plus drop_history"
+    }
+  ]
+}

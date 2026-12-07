@@ -17,7 +17,7 @@ def collate(samples: list[StepSample], pad_id: int):
 
     input_ids, attention_mask, position_ids: (B, L)
     completion_mask, old_logprobs: (B, C), aligned with the LAST C tokens of each row.
-    advantages: (B,)
+    advantages, weights: (B,)  (weights: loss weight per sample, 1 unless cap_samples subsampled)
     """
     import torch
 
@@ -42,6 +42,7 @@ def collate(samples: list[StepSample], pad_id: int):
         "input_ids": input_ids, "attention_mask": attention_mask, "position_ids": position_ids,
         "completion_mask": completion_mask, "old_logprobs": old_logprobs,
         "advantages": torch.tensor([s.advantage for s in samples], dtype=torch.float32),
+        "weights": torch.tensor([s.weight for s in samples], dtype=torch.float32),
     }
 
 
@@ -63,17 +64,21 @@ def token_logprobs(model, batch):
 
 
 def grpo_loss(logprobs, old_logprobs, advantages, mask, clip_eps: float, ref_logprobs=None,
-              kl_coef: float = 0.0, aggregation: str = "token_mean", normalizer: float | None = None):
+              kl_coef: float = 0.0, aggregation: str = "token_mean", normalizer: float | None = None,
+              weights=None):
     """Clipped GRPO objective (to minimise) plus stats.
 
     per token:  -min(ratio * A, clip(ratio, 1-eps, 1+eps) * A) + kl_coef * KL_k3(pi || ref)
     with ratio = exp(logprob - old_logprob) and KL_k3 = exp(ref - pi) - (ref - pi) - 1 (>= 0),
     the estimator used in the GRPO paper.
 
+    weights: (B,) per-sample loss weights (cap_samples); a sample of weight w counts like w copies of
+    it. None = all 1.
+
     normalizer: when a minibatch is split into micro-batches with gradient accumulation, pass the
     minibatch-wide total so the summed gradients equal one big batch:
-      token_mean     -> total number of completion tokens in the minibatch
-      sequence_mean  -> number of sequences in the minibatch
+      token_mean     -> total (weighted) number of completion tokens in the minibatch
+      sequence_mean  -> total (weighted) number of sequences in the minibatch
     None means "this micro-batch only".
     """
     import torch
@@ -87,13 +92,14 @@ def grpo_loss(logprobs, old_logprobs, advantages, mask, clip_eps: float, ref_log
         d = ref_logprobs - logprobs
         kl = torch.exp(d) - d - 1
         per_token = per_token + kl_coef * kl
+    w = torch.ones(mask.shape[0], dtype=mask.dtype, device=mask.device) if weights is None else weights.to(mask.dtype)
 
     if aggregation == "token_mean":
-        total = (per_token * mask).sum()
-        loss = total / (normalizer if normalizer is not None else mask.sum().clamp(min=1))
+        total = (per_token * mask * w.unsqueeze(1)).sum()
+        loss = total / (normalizer if normalizer is not None else (mask * w.unsqueeze(1)).sum().clamp(min=1e-8))
     elif aggregation == "sequence_mean":
         per_seq = (per_token * mask).sum(1) / mask.sum(1).clamp(min=1)
-        loss = per_seq.sum() / (normalizer if normalizer is not None else per_seq.numel())
+        loss = (per_seq * w).sum() / (normalizer if normalizer is not None else w.sum().clamp(min=1e-8))
     else:
         raise ValueError(f"unknown aggregation {aggregation!r}")
 

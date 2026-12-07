@@ -1,0 +1,40 @@
+{
+  "description": "Fixed SAE with the AuxK dead-feature loss (post-freeze change; the runbook-exact SAE failed its dead-feature gate)",
+  "notes": "Same width, K grid, seeds, data, normalization and f0->f1 replication as analysis_sae; adds AuxK (Gao et al. 2024).",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "full_analyze"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 16,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "analysis_sae_auxk",
+      "analysis": {
+        "mode": "full_analyze",
+        "options": {
+          "root": "results/representation_analysis_shriaan_20261127T185025Z_9736269",
+          "stage": "sae_auxk"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-1g.35gb",
+        "cpus": 8,
+        "time": "3:00:00"
+      }
+    }
+  ]
+}

@@ -47,6 +47,7 @@ class EpisodeConfig:
     reasoning: bool = RunConfig.reasoning
     obs_format: str = EnvConfig.obs_format
     history_format: str = EnvConfig.history_format
+    answer_example: str = EnvConfig.answer_example
 
 
 def request_seed(sample_seed: int, t: int, attempt: int) -> int:
@@ -167,7 +168,7 @@ def run_groups(
         for r in active:
             msgs = build_messages(r.obs.mission, r.obs_text, r.history, r.t, cfg.allowed_actions,
                                   cfg.reasoning, cfg.history_len, r.correction, cfg.obs_format,
-                                  cfg.history_format)
+                                  cfg.history_format, cfg.answer_example)
             messages.append(msgs)
             requests.append(PolicyRequest(msgs, request_seed(r.sample_seed, r.t, len(r.attempts))))
         outputs = policy.act_batch(requests)
@@ -182,7 +183,7 @@ def run_groups(
 
             if not res.ok:
                 if len(r.attempts) <= cfg.max_retries:
-                    r.correction = correction_message(out.text, res.error, cfg.reasoning)
+                    r.correction = correction_message(out.text, res.error, cfg.reasoning, cfg.answer_example)
                     continue
                 r.traj["steps"].append(step)  # no env step taken
                 _finish(r, "invalid_termination")
@@ -215,12 +216,35 @@ def run_episode(env_factory, policy, env_seed, cfg=None, sample_seed=0, group_id
     return run_group(env_factory, policy, env_seed, 1, cfg, sample_seed, group_id)[0]
 
 
-def save_episodes(path: str, trajectories: list[dict]) -> None:
-    with open(path, "a") as f:
+# The prompt of every model call, stored three ways (chat messages, rendered text, token ids). With a
+# 16-step history that is ~2-3k tokens per step, ~90 percent of an episode file. Everything else (the
+# observation text of each step, the output, its token ids and logprobs, the start/end grids) stays,
+# so a prompt can be rebuilt with policy/prompt.build_messages from the episode's observations.
+SLIM_DROP = ("messages", "prompt_text", "prompt_token_ids")
+
+
+def slim_episode(traj: dict) -> dict:
+    """A copy of ``traj`` without the stored prompts (SLIM_DROP). The original is not modified."""
+    steps = [{**s, "attempts": [{k: v for k, v in a.items() if k not in SLIM_DROP} for a in s["attempts"]]}
+             for s in traj["steps"]]
+    return {**traj, "steps": steps, "slim": True}
+
+
+def _open(path: str, mode: str):
+    if path.endswith(".gz"):
+        import gzip
+        return gzip.open(path, mode + "t", encoding="utf-8")
+    return open(path, mode)
+
+
+def save_episodes(path: str, trajectories: list[dict], slim: bool = False) -> None:
+    """Append episodes as JSON lines; a path ending in .gz is gzip-compressed. slim: drop the prompts."""
+    with _open(path, "a") as f:
         for traj in trajectories:
-            f.write(json.dumps(traj) + "\n")
+            f.write(json.dumps(slim_episode(traj) if slim else traj) + "\n")
 
 
 def load_episodes(path: str) -> list[dict]:
-    with open(path) as f:
+    """Episodes from a .jsonl or .jsonl.gz file (slim episodes have "slim": true and no prompts)."""
+    with _open(path, "r") as f:
         return [json.loads(line) for line in f if line.strip()]

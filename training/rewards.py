@@ -107,8 +107,12 @@ class ShapedEnv(MiniGridEnv):
     # ---------------------------------------------------------------- env API
     def reset(self, seed: int):
         obs = super().reset(seed)
-        self._d0 = max(self.ready_distance() or 1, 1)
         self._faced: set[int] = set()
+        if self.shaping == "none":
+            # Sparse reward: nothing to set up. Also keeps levels whose mission has no single target object
+            # (PutNextLocal: two objects, no instrs.desc) from crashing here, and skips a BFS per episode.
+            return obs
+        self._d0 = max(self.ready_distance() or 1, 1)
         front = self._front_obj()  # facing something at the start counts as already faced (no free bonus)
         if front is not None:
             self._faced.add(id(front))

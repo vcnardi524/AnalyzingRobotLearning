@@ -196,6 +196,84 @@ def seed_vs_reward():
     _save(fig, "seed_vs_reward.png")
 
 
+def reward_vs_stage():
+    """Held-out-seed classifier: reward (the question) vs training stage (positive control)."""
+    rs = json.load(open("results/probing/final_reward_sig_main/results.json"))
+    sc = json.load(open("results/probing/final_stage_ctrl_main/results.json"))
+    layers = sorted(int(x) for x in rs["layers"])
+    fig, ax = plt.subplots(figsize=(8, 4))
+    w = 0.38
+    x = np.arange(len(layers))
+    for k, (res, color, label) in enumerate(((sc, GRAY, "training stage (iteration 4 vs 32): control"),
+                                             (rs, BLUE, "reward (distance vs semantic): the question"))):
+        vals = [res["layers"][str(la)]["full_update"]["mean_state_acc"] * 100 for la in layers]
+        bars = ax.bar(x + (k - 0.5) * (w + 0.02), vals, w, color=color, label=label, zorder=3)
+        for b_, v in zip(bars, vals):
+            ax.annotate(f"{v:.0f}", (b_.get_x() + b_.get_width() / 2, v), xytext=(0, 3), textcoords="offset points",
+                        ha="center", fontsize=9, color=INK)
+    ax.axhline(50, color=INK2, lw=1, ls="--")
+    ax.text(len(layers) - 0.5, 51, "chance", fontsize=9, color=INK2, ha="right")
+    ax.set_xticks(x, [f"layer {la}" for la in layers])
+    ax.set_ylim(0, 100)
+    ax.set_ylabel("held-out-seed accuracy (%)")
+    ax.set_title("Can a classifier tell which reward trained a model? No; it can tell the training stage")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=9)
+    ax.grid(axis="x", visible=False)
+    _save(fig, "reward_vs_stage.png")
+
+
+def branching_similarity():
+    """Branching design: changing only the reward vs changing only the sampling seed."""
+    res = json.load(open("results/report/branching.json"))["layers"]["24"]["by_category"]
+    main = json.load(open("results/report/main.json"))["layers"]["24"]["by_category"]
+    rows = [("only the sampling seed differs", res["sampling"]),
+            ("only the reward differs (distance vs semantic)", res["reward"]),
+            ("dense vs sparse (same sampling)", res["density+reward"]),
+            ("different warm-up family", res["family"]),
+            ("main runs: different training seed", main["family"])]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 3.6), sharey=True)
+    for ax, m, title in ((axes[0], "cka", "CKA"), (axes[1], "rsa", "RSA (which states look alike)")):
+        vals = [r[m]["mean"] for _, r in rows]
+        sds = [r[m]["sd"] for _, r in rows]
+        colors = [AQUA, BLUE, ORANGE, GRAY, "#c9c8c3"]
+        ax.barh(range(len(rows)), vals, xerr=sds, color=colors, zorder=3, error_kw={"ecolor": INK2, "lw": 1})
+        for i, (v, sd) in enumerate(zip(vals, sds)):
+            ax.annotate(f"{v:.2f}", (v + sd, i), xytext=(5, 0), textcoords="offset points", va="center", fontsize=9,
+                        color=INK, fontweight="bold")
+        ax.set_title(title, fontsize=11)
+        ax.set_xlim(0.5, 1.0)
+        ax.grid(axis="y", visible=False)
+    axes[0].set_yticks(range(len(rows)), [r for r, _ in rows])
+    axes[0].invert_yaxis()
+    fig.suptitle("Branching design (layer 24): changing the reward changes the representation no more than re-rolling "
+                 "the sampling", x=0.01, ha="left", fontsize=12)
+    fig.tight_layout()
+    _save(fig, "branching_similarity.png")
+
+
+def early_collapse():
+    """Training-rollout success over the first iterations: identical configs diverge after one update."""
+    runs = (("distance_seed2", BLUE, "-", "distance, seed 2"), ("distance_seed2_rep", BLUE, ":", "distance, seed 2 (identical rerun)"),
+            ("semantic_seed2", ORANGE, "-", "semantic, seed 2"), ("semantic_seed2_rep", ORANGE, ":", "semantic, seed 2 (identical rerun)"),
+            ("branch_f0_distance_r0", GRAY, "-", "a warm-started branch (from iteration 8)"))
+    fig, ax = plt.subplots(figsize=(9, 4))
+    for name, color, ls, label in runs:
+        ms = [json.loads(line) for line in open(GRPO.format(name))]
+        pts = [(m["iteration"], m["advantages"]["success_rate"] * 100) for m in ms if "advantages" in m and m["iteration"] <= 40]
+        x, y = zip(*pts)
+        ax.plot(x, y, color=color, ls=ls, lw=2, label=label)
+    ax.annotate("identical first rollouts", (1, 41), xytext=(3, 92), fontsize=9, color=INK2,
+                arrowprops={"arrowstyle": "-", "color": INK2, "lw": 0.8})
+    ax.annotate("after one update the reruns stop\nusing PICKUP: 0% success", (3, 0), xytext=(6, 18), fontsize=9,
+                color=INK2, arrowprops={"arrowstyle": "-", "color": INK2, "lw": 0.8})
+    ax.set_xlabel("GRPO iteration")
+    ax.set_ylabel("training-rollout success (%)")
+    ax.set_ylim(-3, 103)
+    ax.set_title("Why seeds matter: a fragile first update (identical configs, different fates)")
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=2, handlelength=3)
+    _save(fig, "early_collapse.png")
+
+
 if __name__ == "__main__":
     observation_formats()
     training_curves()
@@ -203,3 +281,6 @@ if __name__ == "__main__":
     probe_differences()
     cka_by_layer()
     seed_vs_reward()
+    reward_vs_stage()
+    branching_similarity()
+    early_collapse()

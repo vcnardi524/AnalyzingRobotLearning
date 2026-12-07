@@ -1,0 +1,179 @@
+{
+  "description": "Reward-vs-seed analyses of the 7B GRPO runs: shared update, perturbations, reward classifier, factorial comparison, report",
+  "notes": "The analyses behind docs/probing.md sections 5-9 as run.sh runs (modes wrapping analysis/*.py; each also runs standalone as python -m analysis.<module>). The results quoted in the docs were produced with the pre-run.sh launchers (commit fea98e0) and live in results/probing/{update_subspace_*,final_*,branching,noise,overnight_perturb} and results/report/; running this experiment writes fresh copies under results/representation_controls/<run>. Inputs: hidden states in results/probing/<tag> (experiments/probing.json) and training runs in results/grpo/ (experiments/pickupdist_7b_*.json). CPU-only modes request no GPU.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "compare"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 8,
+    "mem": null,
+    "time": "6:00:00"
+  },
+  "runs": [
+    {
+      "name": "update_subspace_main",
+      "analysis": {
+        "mode": "update_subspace",
+        "options": {
+          "tags": "initial,seed1,seed2,seed3,seed4",
+          "iteration": "32",
+          "probe_layers": "24"
+        }
+      },
+      "notes": "shared RL update (docs/probing.md section 5)"
+    },
+    {
+      "name": "reward_signature_main",
+      "analysis": {
+        "mode": "reward_signature",
+        "options": {
+          "tags": "initial,seed1,seed2,seed3,seed4",
+          "iteration": "32",
+          "label": "reward"
+        }
+      },
+      "notes": "held-out-seed reward classifier (section 7)"
+    },
+    {
+      "name": "stage_control_main",
+      "analysis": {
+        "mode": "reward_signature",
+        "options": {
+          "tags": "initial,seed1,seed2,seed3,seed4",
+          "iteration": "32",
+          "label": "stage"
+        }
+      },
+      "notes": "positive control for the classifier"
+    },
+    {
+      "name": "reward_signature_strong",
+      "analysis": {
+        "mode": "reward_signature",
+        "options": {
+          "tags": "strong_seed0,strong_seed1,strong_seed2",
+          "iteration": "32",
+          "label": "reward"
+        }
+      },
+      "notes": "classifier on the 4x-contrast runs"
+    },
+    {
+      "name": "perturb_main_strong",
+      "analysis": {
+        "mode": "perturb",
+        "options": {
+          "iteration": "32"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-3g.71gb",
+        "time": "3:00:00"
+      },
+      "notes": "edit sensitivity, base + every results/grpo run at iteration 32 (section 6)"
+    },
+    {
+      "name": "extract_branching",
+      "analysis": {
+        "mode": "extract",
+        "options": {
+          "manifest": "experiments/manifests/branching.json"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-3g.71gb",
+        "time": "3:00:00"
+      },
+      "notes": "hidden states of the branching runs; the compare designs read results/probing/branching"
+    },
+    {
+      "name": "extract_noise",
+      "analysis": {
+        "mode": "extract",
+        "options": {
+          "manifest": "experiments/manifests/noise.json"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-3g.71gb",
+        "time": "3:00:00"
+      },
+      "notes": "hidden states of the identical reruns"
+    },
+    {
+      "name": "perturb_branching",
+      "analysis": {
+        "mode": "perturb",
+        "options": {
+          "manifest": "experiments/manifests/perturb.json"
+        }
+      },
+      "slurm": {
+        "gpus": 1,
+        "gpu_type": "h200-3g.71gb",
+        "time": "3:00:00"
+      },
+      "notes": "edit sensitivity of branch finals, warm-ups, reruns"
+    },
+    {
+      "name": "compare_main",
+      "analysis": {
+        "mode": "compare",
+        "options": {
+          "design": "main"
+        }
+      },
+      "notes": "factorial comparison (section 8)"
+    },
+    {
+      "name": "compare_strong",
+      "analysis": {
+        "mode": "compare",
+        "options": {
+          "design": "strong"
+        }
+      }
+    },
+    {
+      "name": "compare_noise",
+      "analysis": {
+        "mode": "compare",
+        "options": {
+          "design": "noise"
+        }
+      }
+    },
+    {
+      "name": "compare_branching",
+      "analysis": {
+        "mode": "compare",
+        "options": {
+          "design": "branching"
+        }
+      }
+    },
+    {
+      "name": "report",
+      "analysis": {
+        "mode": "report",
+        "options": {
+          "inputs": "results/representation_controls/compare_main,results/representation_controls/compare_strong,results/representation_controls/compare_noise,results/representation_controls/compare_branching"
+        }
+      },
+      "notes": "assembles REPORT.md from the four compare runs (run after them: --only report --after-any <their job ids>)"
+    }
+  ]
+}

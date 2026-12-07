@@ -1,0 +1,59 @@
+{
+  "description": "Zero-shot Qwen2.5-1.5B, partial view, on the BabyAI curriculum levels (pod): greedy on 20 rooms + K=8 sampled groups on 8 rooms per level",
+  "notes": "Step 1 of the curriculum experiment (branch victor-iterative_learning): where does the untrained 1.5B start on each level, and how long do episodes run? Same model and partial-view settings as the partial_distance runs of experiments/pickupdist_1p5b_grpo.json (text view, last 16 (view, action) pairs, prompt v7 neutral), plus TOGGLE (Open/Unlock need it; kept on every level so the action set is the same across the curriculum; DONE left out). max_steps = each level's built-in limit (64 single room, 128 PutNextLocal, 576 for the 3x3-maze levels). Levels in BabyAI-paper order, then OpenDoor and UnlockLocal (single-room candidates for the test level). greedy_*: rooms 0-19, temperature 0 (the GRPO eval protocol). groups_*: rooms 100000-100007, K=8, temperature 1.0: the fraction of groups with at least one success is the fraction that would give GRPO a learning signal under the sparse built-in reward. Rooms are run one at a time (only the K rollouts of a room are batched), so the 576-step levels dominate the time.",
+  "task": "evaluation",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "backend": "vllm",
+    "dtype": "float16",
+    "max_model_len": 8192
+  },
+  "env": {
+    "obs_format": "text",
+    "history_format": "pairs",
+    "history_len": 16,
+    "answer_example": "neutral",
+    "allowed_actions": ["TURN_LEFT", "TURN_RIGHT", "MOVE_FORWARD", "PICKUP", "DROP", "TOGGLE"]
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "gpu",
+    "gpus": 1,
+    "gpu_type": null,
+    "cpus": 6,
+    "mem": "48G",
+    "time": "12:00:00"
+  },
+  "runs": [
+    {"name": "greedy_GoToObj",          "env": {"id": "BabyAI-GoToObj-v0",          "max_steps": 64},  "seeds": "0-19"},
+    {"name": "greedy_GoToRedBallGrey",  "env": {"id": "BabyAI-GoToRedBallGrey-v0",  "max_steps": 64},  "seeds": "0-19"},
+    {"name": "greedy_GoToRedBall",      "env": {"id": "BabyAI-GoToRedBall-v0",      "max_steps": 64},  "seeds": "0-19"},
+    {"name": "greedy_GoToLocal",        "env": {"id": "BabyAI-GoToLocal-v0",        "max_steps": 64},  "seeds": "0-19"},
+    {"name": "greedy_PutNextLocal",     "env": {"id": "BabyAI-PutNextLocal-v0",     "max_steps": 128}, "seeds": "0-19"},
+    {"name": "greedy_PickupLoc",        "env": {"id": "BabyAI-PickupLoc-v0",        "max_steps": 64},  "seeds": "0-19"},
+    {"name": "greedy_GoToObjMaze",      "env": {"id": "BabyAI-GoToObjMaze-v0",      "max_steps": 576}, "seeds": "0-19"},
+    {"name": "greedy_GoTo",             "env": {"id": "BabyAI-GoTo-v0",             "max_steps": 576}, "seeds": "0-19"},
+    {"name": "greedy_Pickup",           "env": {"id": "BabyAI-Pickup-v0",           "max_steps": 576}, "seeds": "0-19"},
+    {"name": "greedy_UnblockPickup",    "env": {"id": "BabyAI-UnblockPickup-v0",    "max_steps": 576}, "seeds": "0-19"},
+    {"name": "greedy_Open",             "env": {"id": "BabyAI-Open-v0",             "max_steps": 576}, "seeds": "0-19"},
+    {"name": "greedy_Unlock",           "env": {"id": "BabyAI-Unlock-v0",           "max_steps": 576}, "seeds": "0-19"},
+    {"name": "greedy_OpenDoor",         "env": {"id": "BabyAI-OpenDoor-v0",         "max_steps": 576}, "seeds": "0-19"},
+    {"name": "greedy_UnlockLocal",      "env": {"id": "BabyAI-UnlockLocal-v0",      "max_steps": 576}, "seeds": "0-19"},
+
+    {"name": "groups_GoToObj",          "env": {"id": "BabyAI-GoToObj-v0",          "max_steps": 64},  "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_GoToRedBallGrey",  "env": {"id": "BabyAI-GoToRedBallGrey-v0",  "max_steps": 64},  "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_GoToRedBall",      "env": {"id": "BabyAI-GoToRedBall-v0",      "max_steps": 64},  "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_GoToLocal",        "env": {"id": "BabyAI-GoToLocal-v0",        "max_steps": 64},  "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_PutNextLocal",     "env": {"id": "BabyAI-PutNextLocal-v0",     "max_steps": 128}, "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_PickupLoc",        "env": {"id": "BabyAI-PickupLoc-v0",        "max_steps": 64},  "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_GoToObjMaze",      "env": {"id": "BabyAI-GoToObjMaze-v0",      "max_steps": 576}, "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_GoTo",             "env": {"id": "BabyAI-GoTo-v0",             "max_steps": 576}, "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_Pickup",           "env": {"id": "BabyAI-Pickup-v0",           "max_steps": 576}, "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_UnblockPickup",    "env": {"id": "BabyAI-UnblockPickup-v0",    "max_steps": 576}, "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_Open",             "env": {"id": "BabyAI-Open-v0",             "max_steps": 576}, "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_Unlock",           "env": {"id": "BabyAI-Unlock-v0",           "max_steps": 576}, "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_OpenDoor",         "env": {"id": "BabyAI-OpenDoor-v0",         "max_steps": 576}, "seeds": "100000-100007", "k": 8, "temperature": 1.0},
+    {"name": "groups_UnlockLocal",      "env": {"id": "BabyAI-UnlockLocal-v0",      "max_steps": 576}, "seeds": "100000-100007", "k": 8, "temperature": 1.0}
+  ]
+}
