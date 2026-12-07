@@ -94,3 +94,29 @@ Runtime: CPU, a few hours per view. It refits about 50 probes per checkpoint and
   `left|right`) are the cleanest comparison.
 - Partial view: one reward, so each run is compared with the base model and with the other seeds.
 - No significance tests yet. The spread across the 3 seeds (thin lines) is the noise reference.
+
+## All-pairs CKA matrix
+
+`analysis/cka_matrix.py`, experiment `experiments/cka_matrix_1p5b.json`. This is one square matrix per view.
+- **Rows and columns:** the same models. That's base plus every checkpoint (1–80) of every reward and seed: 67
+  models for the full view, 34 for the partial view.
+- **Cells:** linear CKA between two models on the same probe states, for one layer. The diagonal is 1.
+- **Order:** by benchmark success, the greedy success on 50 unseen rooms that training logged at that
+  checkpoint.
+
+Layers are kept separate, not averaged.
+
+| file | contents |
+|---|---|
+| `cka_matrix.html` | self-contained page, opens in any browser: a **layer slider**, ordering by success or grouped (reward → seed → iteration), hover readout of every cell, colour range shared by all layers or fitted to the shown layer, CSV export of the shown layer, and an adjustable success threshold |
+| `groups_thr80.json` / `.png` | per layer, the mean (and SD) CKA over pairs of different models: both ≥ 80% success, both < 80%, and one of each; never a model with itself. The page shows the same numbers for the shown layer and a chart across layers, and recomputes them for any threshold |
+| `cka_matrix.json` | every model (run, reward, iteration, success) and `cka[layer][i][j]` |
+| `cka_matrix_L<layer>.png` | static versions for a few layers |
+
+**Caveats**
+- Success comes from 50 episodes, so it is accurate to only about ±6–7 points. Neighbours in the success order
+  are often tied.
+- The < 80% group is mostly early checkpoints, which all sit close to the base model. They are expected to be
+  similar to each other for that reason alone.
+- Each group mixes pairs from the same run (for example iterations 64 and 80 of one seed) with pairs from
+  different runs. The grouped ordering and the hover readout separate the two.

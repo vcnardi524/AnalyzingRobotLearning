@@ -1,0 +1,32 @@
+{
+  "description": "All-pairs CKA matrix of the 1.5B GRPO models (base + every checkpoint of every reward and seed), per layer, with an interactive layer slider and mean CKA within / between the >=80% and <80% success groups",
+  "notes": "analysis/cka_matrix.py (docs/probe_geometry.md, section 'All-pairs CKA matrix'). Inputs: the hidden states of experiments/probing_1p5b_full.json and probing_1p5b_partial.json; submit with --after <their job ids>. Full and partial view are separate matrices: CKA needs the same inputs, and the two views use different probe states. Success = the greedy eval success training logged at each checkpoint (50 unseen rooms). Open cka_matrix.html in a browser.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "dtype": "float16"
+  },
+  "analysis": {
+    "mode": "cka_matrix"
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "batch",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 8,
+    "mem": "64G",
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "full",
+      "analysis": {"options": {"root": "results/probing_1p5b_full", "tags": "s0,s1,s2"}}
+    },
+    {
+      "name": "partial",
+      "analysis": {"options": {"root": "results/probing_1p5b_partial", "tags": "s0,s1,s2"}}
+    }
+  ]
+}
