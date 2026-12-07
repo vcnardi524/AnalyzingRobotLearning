@@ -5,7 +5,7 @@ Input: the time-course extraction (experiments/representation_timecourse.json): 
 layers 19/24, action scores. Per iteration:
 
   reward gap      mean same-reward CKA - mean cross-reward CKA (layer 24 and 19), with an exact run-level permutation p
-  clustering      fraction of runs whose nearest neighbour (highest CKA) was trained with the same reward (0.5 = chance)
+  clustering      fraction of runs whose nearest neighbour (highest CKA) was trained with the same reward (4/9 = chance with 5 vs 5 runs)
   drift           CKA to the base model, per run (1 = unchanged)
   convergence     CKA to the run's own final checkpoint
   visibility      (partial) share of layer-24 variance on the "target visible vs out of view" axis, per reward
@@ -173,10 +173,12 @@ def _plot(all_rows, out):
         ax.set_xscale("symlog", linthresh=8)
         ax.set_title(title, fontsize=10)
         ax.set_xlabel("training iteration")
+        ax.set_ylabel({"gap24": "CKA difference", "nn_same_reward": "fraction of runs", "drift": "linear CKA", "to_final": "linear CKA",
+                       "visibility": "fraction of variance", "success": "success rate"}[k])
         if k == "gap24":
             ax.axhline(0, color="k", lw=0.5)
         if k == "nn_same_reward":
-            ax.axhline(0.5, color="k", lw=0.5)
+            ax.axhline(4 / 9, color="k", lw=0.5)  # chance: 4 of the 9 other runs share the reward (5 vs 5)
         ax.legend(fontsize=7, frameon=False)
     fig.tight_layout()
     fig.savefig(os.path.join(out, "timecourse.png"), dpi=130)

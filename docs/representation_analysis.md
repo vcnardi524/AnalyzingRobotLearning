@@ -108,7 +108,7 @@ Following runbook rule 12, every failed attempt was kept and re-run under a new 
 
 ---
 
-# Partial view: does the reward shift the representation, or do the models find the same solution?
+# Partial view: do runs separate by reward?
 
 ## Setup
 
@@ -122,10 +122,14 @@ Following runbook rule 12, every failed attempt was kept and re-run under a new 
 
 ## Answer
 
-**The same solution in behavior, but the representation shifts along one reward-relevant axis that the decision
-readout doesn't use.**
+**We found no behavioral difference, but the representations separate by reward along one axis that lies outside the linear
+action readout.** This is exploratory: we found the axis by searching these runs.
 
-| Question | Partial view | Full view (control) |
+The full-view column is *not* a matched control. The views also differ in credit assignment (GiGPO vs episode-level), malformed
+outputs (trained on vs dropped), history (none vs 4 steps) and the iteration compared (32 vs 80). The time course below rules out the
+iteration as the reason, but not the others.
+
+| Question | Partial view | Full view |
 |---|---|---|
 | Same decisions? Top-action agreement, same vs cross reward | 0.78 vs 0.80, p = 0.95 | 0.87 vs 0.87, p = 0.57 |
 | Different geometry? CKA gap at layer 24 / 28 | **+0.075, p = 0.016 / +0.054, p = 0.032** | −0.021 / −0.023 |
@@ -167,8 +171,7 @@ how strongly they separate the two kinds of state.
 
 **Interpretation (not tested directly):** the distance reward pays for progress toward the target whether or not
 the target is visible, so "can I see it?" becomes central to the internal state. The semantic reward pays only
-when the agent faces matching objects. In the full view the target is always visible, and there the rewards
-produce the same solution inside and out.
+when the agent faces matching objects.
 
 ## Caveats
 
@@ -178,8 +181,7 @@ produce the same solution inside and out.
   leans toward one cluster doesn't significantly track this (ρ = −0.43, p = 0.21), but it is a possible confound.
 - Earlier versions of `partial.py` shuffled the wrong number of labels in the permutation test at 5 vs 5
   (now fixed). The corrected classifier p is 0.24; it was previously reported as 0.47.
-- Stitching between models (`analysis/full/stitch.py`) is running: it checks whether the shifted representations
-  are still interchangeable for the decision.
+- Stitching between models (`analysis/full/stitch.py`) turned out to have no power; see below.
 
 ---
 
@@ -194,7 +196,7 @@ run-level permutation over the 252 ways to split the 10 runs.
 
 **Partial view:**
 
-| phase | reward gap (CKA, layer 24) | nearest neighbour has the same reward | visibility share, distance / semantic |
+| phase | reward gap (CKA, layer 24) | nearest neighbour has the same reward (chance 4/9) | visibility share, distance / semantic |
 |---|---|---|---|
 | early (iterations 1–8) | −0.005 | 0.15 | 0.24 / 0.25 |
 | middle (12–32) | +0.001 | 0.40 | 0.34 / 0.29 |
@@ -204,8 +206,8 @@ run-level permutation over the 252 ways to split the 10 runs.
 - From about iteration 16, the distance runs build up the "is the target in view?" axis.
 - The runs split by reward between iterations 32 and 48, just as the distance runs reach their best success.
 
-**Full view:** no reward gap at any iteration, and no clustering by reward. Both rewards drift from the base model
-at the same rate.
+**Full view:** no significant reward gap at any iteration, and no clustering by reward. After iteration 32 there are fewer semantic
+runs, because some stopped early.
 
 ## Is the partial-view effect robust? (`analysis/full/conclusive.py`)
 
@@ -221,7 +223,9 @@ at the same rate.
 
 ## Behavior
 
-- **Single decisions:** top-action agreement is the same within and across rewards, at every iteration.
+We found no difference between the rewards. We did not run an equivalence test.
+
+- **Single decisions:** top-action agreement is similar within and across rewards, at every iteration.
 - **Whole episodes** (250 held-out rooms):
 
 | | distance | semantic | p |
@@ -247,11 +251,12 @@ at the same rate.
   decisions, even with the model's own state, because later layers re-read the prompt. Recorded as
   uninformative, not as evidence either way.
 - **Steering** (`steer.py`): adding the visibility direction to every token at layer 24 changes the top action
-  3–7× more than a random direction of the same size (at ±3σ: distance 9–14%, semantic 22–27%; random 3–4%).
-  So the policy uses this axis causally, even though it lies outside the linear action readout. Semantic models,
+  2.5–8.7× as often as a random direction of the same size (at ±3σ: distance 9–14%, semantic 22–27%; random 3–4%).
+  So decisions are sensitive to this axis, even though it lies outside the linear action readout. Pushes this large may be outside
+  the states the model normally visits. Semantic models,
   which represent it weakly, are pushed around more (13.9% vs 6.1% beyond random, p = 0.19).
 
-## Weight space: different weights, same solution
+## Weight space: different weights, similar models
 
 The LoRA updates dW were compared exactly through their rank-64 factors:
 
@@ -262,25 +267,19 @@ The LoRA updates dW were compared exactly through their rank-64 factors:
 
 The update direction is set by the seed (random LoRA initialization and training-room order), not by the reward.
 Runs with different seeds change the weights in orthogonal directions, yet reach similar representations
-(CKA 0.75–0.85) and the same decisions.
+(CKA 0.75–0.85) and mostly the same decisions (top-action agreement 0.87 full, 0.78 partial).
 
 ## Conclusions
 
-1. **RL with different rewards converges on the same behavioral solution**, in both views: the same success,
-   decisions and episode-level search.
-2. **The weights don't tell you the reward.** Weight updates are near-orthogonal across seeds and reflect the
-   initialization. Functionally equivalent solutions sit in different directions of weight space.
-3. **With full observation the representations converge too.** No reward-specific geometry appears at any layer
-   or iteration.
-4. **With partial observation the reward decides which latent variable dominates late-layer representations.**
-   Under the distance reward, "is the target in view?" becomes the largest direction of variation (55% of
-   layer-24 variance, against 31% under semantic). This emerges late in training, holds across layers, state
-   sets and iterations, predicts the reward of 8 of 10 runs, and isn't explained by drift alone.
-5. **The shift doesn't change what the models know or do.** Readouts transfer after a rotation and the decisions
-   are the same. But the axis is causally used: steering along it changes decisions.
-6. **RL leans on what the prompt provides.** With full observation the trained policy depends on the spelled-out
-   directions (83% → 42% without them). Only when information must be inferred (partial view) does the reward
-   shape which internal variable the model builds.
+1. **The two rewards gave similar skill.** Success differs by −1.8 points (95% CI −6.2 to +2.5) in the full view and +1.1 (−3.8 to +6.1) in
+   the partial view (distance minus semantic).
+2. **Weight updates don't show the reward.** They are near-orthogonal across seeds, whatever the reward.
+3. **In the full view we found no reward effect on the representations,** at any layer or iteration we tested.
+4. **In the partial-view setup the runs separate by reward late in training,** mostly along "is the target in view?". The effect holds
+   across layers, state sets and iterations of these runs, but has not been confirmed on new ones. We can't say that partial
+   observability causes it, because the setups differ in other ways.
+5. **Readouts transfer between models after a rotation** about as well across rewards as within one.
+6. **The full-view skill depends on two hints in the prompt,** and the models represent obstacles without acting on them (last section).
 
 **Limitations:**
 - one task, LoRA rank 64, the last-prompt-token state, 5 runs per reward;
@@ -306,8 +305,8 @@ directions hold 69–76%. This holds in both views and for both rewards.
 model's own axis (cosine: distance 0.48, semantic 0.73; random directions about 0.017). Training amplifies the
 visible-vs-unseen separation 2.1× under distance and 1.5× under semantic.
 
-**So:** both rewards turn up the same pre-existing features, and the reward mostly sets how much. That is why they
-converge.
+**So:** both rewards mostly re-weight directions the untrained model already uses. This may be why the runs end up similar; we did not test
+that.
 
 ## Why 2: why the distance reward amplifies visibility more (partly supported, refined)
 
@@ -347,17 +346,55 @@ Mean pairwise similarity of what training changed:
 - **Convergence builds up from weights to decisions.** Weight updates are orthogonal across seeds, the activation
   changes are partly shared, and the decisions are mostly shared.
 - **The shared seed stops mattering by the activations** in the partial view (the 0.205 weight overlap is gone).
-- **In the full view, seed beats reward.** Same-seed pairs (different rewards) have more similar activation changes
-  than different-seed pairs, including same-reward pairs (0.55 vs 0.41 at layer 24).
+- **In the full view, same-seed pairs look more alike** (different rewards, 0.55) than different-seed pairs (0.41) at layer 24. We did not
+  test this difference for significance.
 
-## Bigger picture
+---
 
-1. **RL fine-tuning mostly re-weights existing capabilities.** Its changes sit in the base model's dominant
-   directions and amplify pre-existing features instead of creating new ones. Different rewards therefore converge.
-2. **The reward picks which existing feature to amplify, and only when it matters.** With full information every
-   reward needs the same features. When information is hidden, a reward that pays during the uncertain phase
-   amplifies the feature marking that phase.
-3. **Function is the stable level; weights are incidental.** You can't read the training reward off the weights.
-   Representations reveal it only where the reward depends on hidden information.
-4. **Seed and data order can shape representations more than the reward.** Comparing rewards with one run each
-   would mistake seed effects for reward effects. Several seeds per condition are essential.
+# Known, not used, not computed (exploratory)
+
+Numbers and code: `analysis/full/{games,game_findings,hints,hint_findings,know_vs_do}.py`; results in `results/games_20261206/`,
+`results/hint_ablation_20261206/` and `results/know_vs_do_20261206/` on styx.
+
+![known, not used, not computed](../results/figures/paper_know_vs_do.png)
+
+**Obstacles are represented but not acted on (full view, layer 24).**
+
+| | untrained | after RL (10 runs) |
+|---|---|---|
+| "route is blocked" readable, AUC between states at equal distance | 0.89 | 0.89 [0.89, 0.90] |
+| right first action, route open | 0.58 | 0.74 [0.71, 0.77] |
+| right first action, detour needed (101 states) | 0.27 | 0.29 [0.23, 0.35] |
+| takes the straight-line action instead | 0.68 | 0.66 [0.60, 0.72] |
+
+- Word patterns in the prompt (TF-IDF) reach AUC 0.80 on the same test, so part of the 0.89 may be shallow.
+- A probe for the correct detour action did worse than always guessing one action (0.46 vs 0.63), so we make no claim from it.
+- In whole games, trained full-view models solve 72% of open rooms and 5% [2, 8] of blocked rooms at the same distances (16 blocked rooms).
+  Sampled training games show the same gap over 208 blocked rooms.
+- Partial-view models solve 41% of the blocked rooms, but their training settings differ too.
+
+**Direction is read from the hints, not computed.** With only coordinates in the prompt, a probe reads the target's direction at 0.29 after
+RL and 0.38 before (chance 0.25), against 0.65 and 0.69 with the hints.
+
+**What each hint does in whole games** (10 trained full-view runs, 250 rooms):
+
+| prompt | first action optimal | reaches the target | picks up when facing it | success |
+|---|---|---|---|---|
+| all hints | 0.87 | 0.82 | 0.99 | 0.81 |
+| no relative positions | 0.48 | 0.29 | 1.00 | 0.29 |
+| no "in front of you" line | 0.86 | 0.76 | 0.00 | 0.004 |
+| neither | 0.40 | 0.07 | 0.00 | 0.001 |
+
+The models never trained without hints, so this shows what they rely on, not what they could learn.
+
+**Partial-view failures are mostly invalid actions.** 70% of the trained models' failed games end because the model keeps writing actions
+that don't exist, such as `GO_TO blue box` (untrained model: 1 of 58). Malformed outputs were excluded from that training data.
+
+# Bigger picture
+
+1. **RL mostly re-weighted what the model already represents.** In these runs it did not add obstacle avoidance or computing direction from
+   coordinates.
+2. **A readable representation isn't a used one.** The obstacle result is a direct example.
+3. **Several seeds per condition are essential.** Our first seed showed a reward effect on a probe that reversed with the second seed
+   ([probing.md](probing.md), section 4).
+4. **Success rates hide how models fail.** Replaying the games showed the obstacle, hint and invalid-action failures.
