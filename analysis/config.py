@@ -20,7 +20,7 @@ from runner.config import ConfigError, _check_choices, _opt, parse_seeds
 
 ANALYSIS_MODES = ("probe", "reprobe", "seed_compare",
                   # standalone analysis modules wrapped as modes (analysis/__main__.py WRAPPED); settings in "options"
-                  "extract", "perturb", "update_subspace", "reward_signature", "compare", "report",
+                  "extract", "perturb", "update_subspace", "reward_signature", "compare", "report", "probe_geometry",
                   # representation-analysis runbook (analysis/full): GPU stages and CPU analyses
                   "full_gpu", "full_analyze")
 MODEL_MODES = ("probe", "extract", "perturb", "full_gpu")  # the modes that load the LLM (need a GPU)
@@ -58,7 +58,7 @@ class AnalysisConfig:
                          factory=list, kind="str_list")
     device: str = _opt("cuda", "reprobe / seed_compare: where the probes and CKA run", kind=str)
     # ---------------------------------------------------------------- wrapped modules
-    options: dict = _opt(help="extract / perturb / update_subspace / reward_signature / compare / report: settings "
+    options: dict = _opt(help="extract / perturb / update_subspace / reward_signature / compare / report / probe_geometry: settings "
                               "passed to that module's command line as --<key> <value> (keys with _ become -), "
                               "e.g. {\"design\": \"branching\"} for compare; --out is always the run directory",
                          factory=dict, kind="str_dict")

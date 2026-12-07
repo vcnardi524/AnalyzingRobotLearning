@@ -126,6 +126,7 @@ def probe_run(cfg: AnalysisConfig, model_cfg: ModelConfig, out: str, seed: int) 
 # Standalone analysis modules (each also runs as `python -m analysis.<module> --help`), exposed as modes.
 WRAPPED = {"extract": "analysis.extract_all", "perturb": "analysis.perturb", "update_subspace": "analysis.update_subspace",
            "reward_signature": "analysis.reward_signature", "compare": "analysis.compare", "report": "analysis.report",
+           "probe_geometry": "analysis.probe_geometry",
            "full_gpu": "analysis.full.gpu", "full_analyze": "analysis.full.analyze"}
 
 

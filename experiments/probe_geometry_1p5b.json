@@ -1,0 +1,32 @@
+{
+  "description": "Probe geometry of the 1.5B GRPO runs: probe axes in each checkpoint's own (aligned) PCA space, and how their angles change over training, across rewards and seeds (full and partial view)",
+  "notes": "analysis/probe_geometry.py, docs/probe_geometry.md. Inputs: the hidden states of experiments/probing_1p5b_full.json and probing_1p5b_partial.json (base + iterations 1-80); submit with --after <their job ids>. CPU only: refits every probe (class probes + one pairwise probe per class pair) for every run x checkpoint x layer with its weights kept, PCA per checkpoint, then figures. Full view: distance vs semantic, 3 seeds; partial view: distance only (each run vs the base model). Redraw with other layers / concepts without refitting: mode probe_geometry with options {\"from\": \"results/probe_geometry_1p5b/<run>\", \"layers\": \"...\"} under a new --tag.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "dtype": "float16"
+  },
+  "analysis": {
+    "mode": "probe_geometry"
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "batch",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 8,
+    "mem": "64G",
+    "time": "16:00:00"
+  },
+  "runs": [
+    {
+      "name": "full",
+      "analysis": {"options": {"root": "results/probing_1p5b_full", "tags": "s0,s1,s2"}}
+    },
+    {
+      "name": "partial",
+      "analysis": {"options": {"root": "results/probing_1p5b_partial", "tags": "s0,s1,s2"}}
+    }
+  ]
+}

@@ -44,11 +44,13 @@ def _score(pred, Y, kind):
     return float((pred.argmax(1) == Y.argmax(1)).float().mean())
 
 
-def probe(X, y, kind, classes, train, val, test, device="cuda", return_rows=False) -> dict:
+def probe(X, y, kind, classes, train, val, test, device="cuda", return_rows=False, return_weights=False) -> dict:
     """X: (N, H) array. y: N labels. train/val/test: boolean masks over the N rows.
 
     return_rows: also return per-test-row results for paired bootstrap tests ("rows": correct 0/1 for
-    classification, squared error for regression, plus "y_test" for regression)."""
+    classification, squared error for regression, plus "y_test" for regression).
+    return_weights: also return the final probe in RAW feature space, "w" (H, K) and "b" (K,), so that
+    score = X @ w + b (K = 1 for regression, one column per class otherwise; the standardisation is folded in)."""
     import torch
 
     X = torch.tensor(np.asarray(X, dtype=np.float32), device=device)
@@ -66,13 +68,13 @@ def probe(X, y, kind, classes, train, val, test, device="cuda", return_rows=Fals
         UtY = evecs.T @ (Yr - ym)
         preds = {}
         for a in alphas:
-            dual = evecs @ (UtY / (evals.clamp(min=0) + a)[:, None])
-            preds[a] = lambda other, dual=dual: X[other] @ (Xr.T @ dual) + ym
+            W = Xr.T @ (evecs @ (UtY / (evals.clamp(min=0) + a)[:, None]))  # primal weights, standardised space
+            preds[a] = (lambda other, W=W: X[other] @ W + ym), W, ym
         return preds
 
-    val_scores = {a: _score(f(va), Y[va], kind) for a, f in solve(tr, ALPHAS).items()}
+    val_scores = {a: _score(f(va), Y[va], kind) for a, (f, _, _) in solve(tr, ALPHAS).items()}
     best = max(val_scores, key=val_scores.get)
-    final = solve(tr | va, (best,))[best]
+    final, W, ym = solve(tr | va, (best,))[best]
     pred_te = final(te)
     test_score = _score(pred_te, Y[te], kind)
     if kind == "regression":
@@ -81,6 +83,10 @@ def probe(X, y, kind, classes, train, val, test, device="cuda", return_rows=Fals
         counts = Y[tr | va].sum(0)
         baseline = float((Y[te].argmax(1) == counts.argmax()).float().mean())
     out = {"test": test_score, "baseline": baseline, "alpha": best, "val": val_scores[best], "n_test": int(te.sum())}
+    if return_weights:
+        w = W / sd[:, None]
+        out["w"] = w.cpu().numpy()
+        out["b"] = (ym - mu @ w).cpu().numpy()
     if return_rows:
         if kind == "regression":
             out["rows"] = ((pred_te - Y[te]) ** 2)[:, 0].cpu().numpy()

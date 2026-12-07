@@ -17,6 +17,7 @@ Analyzing how RL used to train agentic models changes the model's representation
 Details: [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) · [docs/probing.md](docs/probing.md) (representations) · `results/report/REPORT.md` (auto-generated report, on styx).
 
 The same analyses on the 1.5B runs (full view: distance vs semantic; partial view: trained vs base, with trajectory probe states): [docs/probing_1p5b.md](docs/probing_1p5b.md).
+How the probe directions are arranged in each checkpoint's own PCA space, and how their angles change over training: [docs/probe_geometry.md](docs/probe_geometry.md).
 
 **1. Observation format decides whether RL can start.** The untrained model can't read an ASCII map (0% success). It can read a text description: 20% greedy, about 46% when sampling. So all training uses text.
 

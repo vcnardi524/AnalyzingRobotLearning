@@ -1,6 +1,6 @@
 {
   "description": "Probe the 1.5B FULL-view GRPO checkpoints (distance vs semantic, seeds 0-2): probe states -> hidden states of base + checkpoints -> probes + CKA",
-  "notes": "The 7B probing (experiments/probing.json) applied to experiments/pickupdist_1p5b_grpo.json's full-view runs. Same probe states as the 7B (random placements, seeds 0-249, rng seed 0) except answer_example neutral: the 1.5B runs trained on prompt v7, the 7B on v6 (the probe prompts were checked to be identical to the training prompts). One run per training seed; states.jsonl is identical across runs (seed_compare, update_subspace, reward_signature and compare need that). Iteration 80 (the last) is the comparison point in experiments/representation_controls_1p5b.json: the 1.5B is still improving at 32 (68-80% greedy) and plateaus by 64-80 (84-92%). Follow-ups: experiments/representation_controls_1p5b.json.",
+  "notes": "The 7B probing (experiments/probing.json) applied to experiments/pickupdist_1p5b_grpo.json's full-view runs. Same probe states as the 7B (random placements, seeds 0-249, rng seed 0) except answer_example neutral: the 1.5B runs trained on prompt v7, the 7B on v6 (the probe prompts were checked to be identical to the training prompts). One run per training seed; states.jsonl is identical across runs (seed_compare, update_subspace, reward_signature and compare need that). Iteration 80 (the last) is the comparison point in experiments/representation_controls_1p5b.json: the 1.5B is still improving at 32 (68-80% greedy) and plateaus by 64-80 (84-92%). Follow-ups: experiments/representation_controls_1p5b.json. Iterations: every saved checkpoint except iter_0000 (identical to base: all LoRA B weights are zero), so the probe-geometry analysis (experiments/probe_geometry_1p5b.json) can follow training closely; the follow-ups compare at 80.",
   "task": "analysis",
   "seed": 0,
   "model": {
@@ -12,7 +12,7 @@
     "view": "full",
     "answer_example": "neutral",
     "seeds": "0-249",
-    "iterations": "4,12,32,80",
+    "iterations": "1,2,4,8,12,16,24,32,48,64,80",
     "batch_size": 16
   },
   "slurm": {
@@ -22,7 +22,7 @@
     "gpu_type": null,
     "cpus": 6,
     "mem": "48G",
-    "time": "3:00:00"
+    "time": "6:00:00"
   },
   "runs": [
     {
