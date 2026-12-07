@@ -241,7 +241,7 @@ def test_analysis_jobs_modes_and_model_check(tmp_path):
 
 
 @pytest.mark.parametrize("analysis,needle", [
-    ({"mode": "probe", "train_runs": {"distance": "d"}}, "exactly the keys"),
+    ({"mode": "probe", "train_runs": {"full_distance": "d"}}, "must not contain"),
     ({"mode": "reprobe"}, "needs source"),
     ({"mode": "seed_compare", "sources": ["x:80"]}, "at least two sources"),
     ({"mode": "seed_compare", "sources": ["x", "y"]}, "sources entries look like"),

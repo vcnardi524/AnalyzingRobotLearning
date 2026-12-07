@@ -24,7 +24,8 @@ ANALYSIS_MODES = ("probe", "reprobe", "seed_compare",
                   # representation-analysis runbook (analysis/full): GPU stages and CPU analyses
                   "full_gpu", "full_analyze")
 MODEL_MODES = ("probe", "extract", "perturb", "full_gpu")  # the modes that load the LLM (need a GPU)
-REWARDS = ("distance", "semantic")  # the two GRPO models every probe compares
+REWARDS = ("distance", "semantic")  # the two GRPO models the 7B probes compare (the default train_runs keys)
+VIEWS = ("full", "partial")
 
 
 @dataclass
@@ -35,8 +36,17 @@ class AnalysisConfig:
                      kind=str, choices=ANALYSIS_MODES)
     # ---------------------------------------------------------------- probe
     train_runs: dict = _opt(help="probe: GRPO run directory per reward, e.g. {\"distance\": \"results/...\", "
-                                 "\"semantic\": \"...\"}; checkpoints are read from <dir>/checkpoints/iter_NNNN",
+                                 "\"semantic\": \"...\"}; checkpoints are read from <dir>/checkpoints/iter_NNNN. "
+                                 "One reward is allowed (each checkpoint is then compared with the base model only)",
                             factory=dict, kind="str_dict")
+    view: str = _opt("full", "probe: full = random placements rendered as full_text without history "
+                             "(analysis/probe_data.py); partial = states from scripted trajectories rendered as the "
+                             "7x7 text view + (view, action) history (analysis/probe_data_partial.py)",
+                     kind=str, choices=VIEWS)
+    answer_example: str = _opt("move_forward", "probe: the answer example of the prompt the models were TRAINED with: "
+                                               "move_forward = prompt v6 (the 7B runs), neutral = v7 (the 1.5B/3B runs)",
+                               kind=str, choices=("move_forward", "neutral"))
+    history_len: int = _opt(16, "probe, view partial: history steps shown, as in training", kind=int)
     iterations: str = _opt("4,12,32,80", "probe: checkpoint iterations to extract", kind=str)
     seeds: str = _opt("0-249", "probe: env seeds the probe states come from (training used 100000+)", kind=str)
     batch_size: int = _opt(16, "probe: prompts per forward pass", kind=int)
@@ -61,8 +71,12 @@ class AnalysisConfig:
             raise ConfigError(f"{where}: iterations / seeds / band must look like '4,12,32' or '0-249'") from None
         if self.batch_size < 1:
             raise ConfigError(f"{where}: batch_size must be >= 1")
-        if self.mode == "probe" and sorted(self.train_runs) != sorted(REWARDS):
-            raise ConfigError(f"{where}: probe needs train_runs with exactly the keys {list(REWARDS)}")
+        if self.mode == "probe" and not self.train_runs:
+            raise ConfigError(f"{where}: probe needs train_runs (reward -> GRPO run directory)")
+        if self.mode == "probe" and any("_" in r for r in self.train_runs):
+            raise ConfigError(f"{where}: train_runs keys must not contain '_' (checkpoints are named <reward>_<it>)")
+        if self.history_len < 0:
+            raise ConfigError(f"{where}: history_len must be >= 0")
         if self.mode == "reprobe" and not self.source:
             raise ConfigError(f"{where}: reprobe needs source (a probe run directory)")
         if self.mode == "seed_compare":

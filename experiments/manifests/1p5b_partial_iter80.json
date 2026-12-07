@@ -1,0 +1,5 @@
+{
+ "distance_s0": "results/pickupdist_1p5b_grpo/partial_distance_s0/checkpoints/iter_0080",
+ "distance_s1": "results/pickupdist_1p5b_grpo/partial_distance_s1/checkpoints/iter_0080",
+ "distance_s2": "results/pickupdist_1p5b_grpo/partial_distance_s2/checkpoints/iter_0080"
+}

@@ -5,8 +5,10 @@ analysis run is its own job and writes into its own run directory (sources are o
 (analysis/config.py):
 
   probe         probe states -> hidden states of base + every checkpoint -> probes + CKA -> figures
-                    states.jsonl         probe inputs + labels
-                    hidden/<ckpt>.npy    (N, 29, 3584) float16 last-prompt-token states; ckpt = base | distance_<it> | semantic_<it>
+                    states.jsonl         probe inputs + labels (view full: analysis/probe_data.py;
+                                         view partial: analysis/probe_data_partial.py)
+                    hidden/<ckpt>.npy    (N, layers + 1, hidden) float16 last-prompt-token states (7B: 29 x 3584,
+                                         1.5B: 29 x 1536); ckpt = base | <reward>_<it> for every train_runs reward
                     results.json         probe scores per checkpoint / concept / layer, CKA per model pair / layer
                     *.png                figures (analysis/plots.py)
   reprobe       re-probe a probe run's saved hidden states: harder concepts + cluster-bootstrap tests
@@ -18,6 +20,7 @@ analysis run is its own job and writes into its own run directory (sources are o
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import sys
@@ -27,7 +30,7 @@ import traceback
 import numpy as np
 
 from analysis import probe_data
-from analysis.config import REWARDS, AnalysisConfig
+from analysis.config import AnalysisConfig
 from analysis.probes import linear_cka, probe, seed_split
 from runner.config import ModelConfig, from_dict, parse_seeds
 
@@ -36,10 +39,11 @@ def probe_run(cfg: AnalysisConfig, model_cfg: ModelConfig, out: str, seed: int) 
     if os.path.exists(os.path.join(out, "results.json")):
         raise SystemExit(f"{out} already has results; results are never overwritten")
     os.makedirs(os.path.join(out, "hidden"), exist_ok=True)
-    if cfg.iterations == "auto":  # 4, 12, 32 + the last checkpoint BOTH runs kept (runs can stop early)
+    rewards = list(cfg.train_runs)
+    if cfg.iterations == "auto":  # 4, 12, 32 + the last checkpoint EVERY run kept (runs can stop early)
         def kept(d):
             return {int(n[5:]) for n in os.listdir(os.path.join(d, "checkpoints")) if n.startswith("iter_")}
-        common = kept(cfg.train_runs["distance"]) & kept(cfg.train_runs["semantic"])
+        common = set.intersection(*(kept(cfg.train_runs[r]) for r in rewards))
         iterations = sorted({i for i in (4, 12, 32) if i in common} | {max(common)})
     else:
         iterations = parse_seeds(cfg.iterations)
@@ -47,16 +51,25 @@ def probe_run(cfg: AnalysisConfig, model_cfg: ModelConfig, out: str, seed: int) 
     t0 = time.time()
 
     # 1. probe inputs
-    states = probe_data.build(range(min(probe_seeds), max(probe_seeds) + 1), rng_seed=seed)
+    seed_range = range(min(probe_seeds), max(probe_seeds) + 1)
+    if cfg.view == "partial":
+        from analysis import probe_data_partial
+
+        states = probe_data_partial.build(seed_range, rng_seed=seed, history_len=cfg.history_len,
+                                          answer_example=cfg.answer_example)
+        concepts = probe_data_partial.PROBE_CONCEPTS
+    else:
+        states = probe_data.build(seed_range, rng_seed=seed, answer_example=cfg.answer_example)
+        concepts = probe_data.CONCEPTS
     probe_data.save(states, os.path.join(out, "states.jsonl"))
-    print(f"{len(states)} probe states ({time.time() - t0:.0f}s)", flush=True)
+    print(f"{len(states)} probe states ({cfg.view} view, {time.time() - t0:.0f}s)", flush=True)
 
     # 2. hidden states: base (adapter disabled) + every requested checkpoint of both runs
     from analysis.extract import last_token_states, load_base, with_adapters
 
     model, tok, revision = load_base(model_cfg.id, model_cfg.dtype)
     adapters = {f"{run}_{it}": os.path.join(cfg.train_runs[run], "checkpoints", f"iter_{it:04d}")
-                for run in REWARDS for it in iterations}
+                for run in rewards for it in iterations}
     missing = [d for d in adapters.values() if not os.path.exists(os.path.join(d, "adapter_model.safetensors"))]
     if missing:
         raise SystemExit(f"missing checkpoints: {missing}")
@@ -79,12 +92,13 @@ def probe_run(cfg: AnalysisConfig, model_cfg: ModelConfig, out: str, seed: int) 
     seeds = np.array([s["seed"] for s in states])
     train, val, test = seed_split(seeds)
     n_layers = next(iter(hidden.values())).shape[1]
-    results = {"model": model_cfg.id, "runs": dict(cfg.train_runs), "model_revision": revision, "iterations": iterations, "n_states": len(states),
-               "n_layers": n_layers, "concepts": probe_data.CONCEPTS, "probes": {}, "cka": {},
+    results = {"model": model_cfg.id, "runs": dict(cfg.train_runs), "rewards": rewards, "view": cfg.view,
+               "answer_example": cfg.answer_example, "model_revision": revision, "iterations": iterations,
+               "n_states": len(states), "n_layers": n_layers, "concepts": concepts, "probes": {}, "cka": {},
                "split": {"train": int(train.sum()), "val": int(val.sum()), "test": int(test.sum())}}
     for name, h in hidden.items():
         results["probes"][name] = {}
-        for c, meta in probe_data.CONCEPTS.items():
+        for c, meta in concepts.items():
             keep = np.array([s[c] is not None for s in states])
             y = [s[c] for s in states if s[c] is not None]
             results["probes"][name][c] = [
@@ -94,8 +108,8 @@ def probe_run(cfg: AnalysisConfig, model_cfg: ModelConfig, out: str, seed: int) 
         print(f"probes {name}: best-layer scores {json.dumps({k: round(v, 3) for k, v in best.items()})}", flush=True)
 
     # 4. CKA between models, per layer
-    pairs = [("base", f"{r}_{it}") for r in REWARDS for it in iterations] + \
-            [(f"distance_{it}", f"semantic_{it}") for it in iterations]
+    pairs = [("base", f"{r}_{it}") for r in rewards for it in iterations] + \
+            [(f"{a}_{it}", f"{b}_{it}") for a, b in itertools.combinations(rewards, 2) for it in iterations]
     for x, y in pairs:
         results["cka"][f"{x}|{y}"] = [linear_cka(hidden[x][:, layer], hidden[y][:, layer]) for layer in range(n_layers)]
     results["seconds"] = time.time() - t0

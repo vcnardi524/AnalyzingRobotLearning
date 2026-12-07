@@ -42,35 +42,34 @@ from policy.prompt import build_messages
 from training.rewards import ShapedEnv
 
 KINDS = ("original", "move_target", "move_distractor", "recolor_distractor", "swap_mission")
+KINDS_PARTIAL = KINDS + ("drop_history",)
 COLORS = ("red", "green", "blue", "purple", "yellow", "grey")
 
 
-def perturbed_state(state: dict, kind: str, rng: random.Random) -> dict | None:
-    """Apply one edit to a probe state; returns prompt + labels, or None if the edit is impossible."""
+def apply_edit(env: ShapedEnv, kind: str, rng: random.Random, agent_xy: tuple[int, int], avoid: set) -> bool:
+    """Apply one edit to the env's room in place (full or partial view). Objects are never moved onto a cell
+    in ``avoid``. Returns False if the edit is impossible in this room."""
     from minigrid.envs.babyai.core.verifier import ObjDesc
 
-    env = ShapedEnv(probe_data.ENV_ID, "none", full_obs=True)
-    env.reset(state["seed"])
-    x, y, d = state["agent"]
-    probe_data._place(env, x, y, d)
+    x, y = agent_xy
     u, g = env.u, env.u.grid
     objs = {(i, j): o for i in range(1, g.width - 1) for j in range(1, g.height - 1)
             if (o := g.get(i, j)) is not None and o.can_pickup()}
     targets = sorted(p for p, o in objs.items() if env.match(o) == "full")
     wrong = sorted(p for p, o in objs.items() if env.match(o) != "full")
     empty = [(i, j) for i in range(1, g.width - 1) for j in range(1, g.height - 1)
-             if g.get(i, j) is None and (i, j) != (x, y)]
+             if g.get(i, j) is None and (i, j) not in avoid]
     if kind in ("move_target", "move_distractor"):
         pool = targets if kind == "move_target" else wrong
         if not pool or not empty:
-            return None
+            return False
         src = min(pool, key=lambda p: abs(p[0] - x) + abs(p[1] - y)) if kind == "move_target" else rng.choice(pool)
         dst = rng.choice(empty)
         g.set(*dst, objs[src])
         g.set(*src, None)
     elif kind == "recolor_distractor":
         if not wrong:
-            return None
+            return False
         o = objs[rng.choice(wrong)]
         desc = u.instrs.desc
         options = [c for c in COLORS if c != o.color and not ((desc.type is None or o.type == desc.type)
@@ -78,30 +77,87 @@ def perturbed_state(state: dict, kind: str, rng: random.Random) -> dict | None:
         o.color = rng.choice(options)
     elif kind == "swap_mission":
         if not wrong:
-            return None
+            return False
         o = objs[rng.choice(wrong)]
         u.instrs.desc = ObjDesc(o.type, o.color)
         u.mission = f"pick up {u.instrs.desc.surface(u)}"
+    return True
+
+
+def perturbed_state(state: dict, kind: str, rng: random.Random, answer_example: str = "move_forward") -> dict | None:
+    """Apply one edit to a full-view probe state; returns prompt + labels, or None if the edit is impossible."""
+    env = ShapedEnv(probe_data.ENV_ID, "none", full_obs=True)
+    env.reset(state["seed"])
+    x, y, d = state["agent"]
+    probe_data._place(env, x, y, d)
+    if kind != "original" and not apply_edit(env, kind, rng, (x, y), {(x, y)}):
+        env.close()
+        return None
+    u = env.u
     obs = env._obs({"mission": u.mission})
     lab = probe_data.labels_for(env, state["seed"], x, y, d)
     env.close()
     if lab is None:
         return None
     msgs = build_messages(obs.mission, encode(obs, "full_text"), [], 0, probe_data.ACTIONS, False,
-                          obs_format="full_text", history_format="none")
+                          obs_format="full_text", history_format="none", answer_example=answer_example)
     return {"messages": msgs, **lab}
 
 
-def build_pairs(n_states: int, rng_seed: int = 0) -> list[dict]:
+def perturbed_state_partial(state: dict, kind: str, rng: random.Random, history_len: int = 16,
+                            answer_example: str = "neutral") -> dict | None:
+    """Partial view: the edit is applied to the room at the START of the episode and the state's actions are
+    replayed, so every view in the history is consistent with the edited room. None if the edit is impossible
+    or changes the agent's path (an object moved out of a cell the agent had bumped into).
+    drop_history: the same current view and step with the history removed (how much the model uses it)."""
+    from analysis import probe_data_partial as PP
+
+    env = PP.new_env()
+    env.reset(state["seed"])
+    path = [tuple(p) for p in state["path"]]
+    x, y, _ = path[-1]
+    if kind not in ("original", "drop_history") and not apply_edit(env, kind, rng, (x, y), {p[:2] for p in path}):
+        env.close()
+        return None
+    mission = env.u.mission
+    steps = PP.play(state["seed"], actions=state["actions"], env=env)
+    if [s["pose"] for s in steps] != path:
+        env.close()
+        return None
+    lab = PP.labels_at(env, state["seed"], steps, state["t"], history_len)
+    env.close()
+    if lab is None:
+        return None
+    t = state["t"]
+    if kind == "drop_history":
+        msgs = build_messages(mission, steps[t]["obs_text"], [], t, probe_data.ACTIONS, False, history_len,
+                              obs_format="text", history_format="pairs", answer_example=answer_example)
+    else:
+        msgs = PP.render(mission, steps, t, history_len, answer_example)
+    return {"messages": msgs, **lab}
+
+
+def build_pairs(n_states: int, rng_seed: int = 0, view: str = "full", answer_example: str = "move_forward",
+                history_len: int = 16) -> list[dict]:
     rng = random.Random(rng_seed)
-    states = [s for s in probe_data.build(range(0, 250)) if s["seed"] % 5 == 0]  # test-split rooms
+    if view == "partial":
+        from analysis import probe_data_partial
+
+        states = probe_data_partial.build(range(0, 250), history_len=history_len, answer_example=answer_example)
+        make = lambda s, k, r: perturbed_state_partial(s, k, r, history_len, answer_example)  # noqa: E731
+    else:
+        states = probe_data.build(range(0, 250), answer_example=answer_example)
+        make = lambda s, k, r: perturbed_state(s, k, r, answer_example)  # noqa: E731
+    states = [s for s in states if s["seed"] % 5 == 0]  # test-split rooms
     rng.shuffle(states)
+    kinds = KINDS_PARTIAL if view == "partial" else KINDS
     out = []
     for s in states:
-        variants = {k: perturbed_state(s, k, random.Random(hash((s["seed"], tuple(s["agent"]), k)) % 2**31))
-                    for k in KINDS}
+        # str-seeded: deterministic across processes (hash() of a str is salted per process)
+        variants = {k: make(s, k, random.Random(f"{s['seed']}-{s['agent']}-{s.get('t', 0)}-{k}")) for k in kinds}
         if all(v is not None for v in variants.values()):
-            out.append({"seed": s["seed"], "agent": s["agent"], "variants": variants})
+            out.append({"seed": s["seed"], "agent": s["agent"], "t": s.get("t", 0), "variants": variants,
+                        **({"target_memory": s["target_memory"]} if view == "partial" else {})})
         if len(out) >= n_states:
             break
     return out
@@ -148,8 +204,9 @@ def greedy_actions(model, tok, prompts: list[list[int]], batch_size=32, device="
     return out
 
 
-def metrics(H: np.ndarray, actions: list, pairs: list[dict], rng_seed=0) -> dict:
-    """H: (n_pairs * len(KINDS), layers, d) in pair-major order; actions likewise."""
+def metrics(H: np.ndarray, actions: list, pairs: list[dict], rng_seed=0, kinds=KINDS) -> dict:
+    """H: (n_pairs * len(kinds), layers, d) in pair-major order; actions likewise."""
+    KINDS = kinds  # noqa: N806
     n, k = len(pairs), len(KINDS)
     H = H.reshape(n, k, H.shape[1], H.shape[2]).astype(np.float32)
     act = np.array(actions, dtype=object).reshape(n, k)
@@ -185,29 +242,37 @@ def main(argv=None):
     p.add_argument("--iteration", default="32", help="checkpoint of every run (32 = past the plateau, in all runs)")
     p.add_argument("--manifest", default=None, help="JSON {name: adapter dir} instead of scanning results/grpo "
                                                      "(missing checkpoints are skipped)")
+    p.add_argument("--dtype", default="bfloat16", help="float16 on V100s (pod)")
+    p.add_argument("--view", default="full", choices=["full", "partial"],
+                   help="partial: edits replayed through the history (perturbed_state_partial) + drop_history")
+    p.add_argument("--answer-example", default="move_forward", choices=["move_forward", "neutral"],
+                   help="prompt the models were trained with: move_forward = v6 (7B), neutral = v7 (1.5B/3B)")
+    p.add_argument("--history-len", type=int, default=16, help="view partial: history steps shown, as in training")
     a = p.parse_args(argv)
+    kinds = KINDS_PARTIAL if a.view == "partial" else KINDS
     if os.path.exists(os.path.join(a.out, "results.json")):
         raise SystemExit(f"{a.out} already has results")
     os.makedirs(a.out, exist_ok=True)
     t0 = time.time()
-    pairs = build_pairs(a.n_states)
+    pairs = build_pairs(a.n_states, view=a.view, answer_example=a.answer_example, history_len=a.history_len)
     with open(os.path.join(a.out, "pairs.jsonl"), "w") as f:
         for pr in pairs:
             f.write(json.dumps(pr) + "\n")
-    flat = [{"messages": pr["variants"][k]["messages"]} for pr in pairs for k in KINDS]
+    flat = [{"messages": pr["variants"][k]["messages"]} for pr in pairs for k in kinds]
     if a.manifest:
         ckpts = {n: d for n, d in json.load(open(a.manifest)).items()
                  if os.path.exists(os.path.join(d, "adapter_model.safetensors"))}
     else:
         ckpts = final_checkpoints(a.iteration)
-    print(f"{len(pairs)} states x {len(KINDS)} variants; models: base + {list(ckpts)} ({time.time() - t0:.0f}s)", flush=True)
+    print(f"{len(pairs)} states x {len(kinds)} variants; models: base + {list(ckpts)} ({time.time() - t0:.0f}s)", flush=True)
 
     from analysis.extract import last_token_states, load_base, render, with_adapters
 
-    model, tok, _ = load_base(a.model)
+    model, tok, _ = load_base(a.model, a.dtype)
     pm = with_adapters(model, ckpts)
     prompts = [render(tok, s["messages"]) for s in flat]
-    results = {"n_states": len(pairs), "kinds": KINDS, "checkpoints": ckpts, "models": {}}
+    results = {"n_states": len(pairs), "kinds": kinds, "view": a.view, "answer_example": a.answer_example,
+               "checkpoints": ckpts, "models": {}}
     for name in ["base"] + list(ckpts):
         if name == "base":
             with pm.disable_adapter():
@@ -217,7 +282,17 @@ def main(argv=None):
             pm.set_adapter(name)
             H = last_token_states(pm, tok, flat, a.batch_size)
             acts = greedy_actions(pm, tok, prompts)
-        results["models"][name] = metrics(H, acts, pairs)
+        results["models"][name] = metrics(H, acts, pairs, kinds=kinds)
+        if a.view == "partial":  # does dropping the history change the action more when the target is out of view?
+            act = np.array(acts, dtype=object).reshape(len(pairs), len(kinds))
+            j = kinds.index("drop_history")
+            mem = [pr["target_memory"] for pr in pairs]
+            by = {}
+            for m in ("seen", "not_seen", None):  # None = a target is in view
+                rows = np.array([x == m for x in mem])
+                if rows.any():
+                    by[str(m)] = {"action_change": float(np.mean(act[rows, j] != act[rows, 0])), "n": int(rows.sum())}
+            results["models"][name]["drop_history_by_memory"] = by
         m = results["models"][name]
         print(f"{name:12s} opt-acc {m['optimal_accuracy']:.2f} | " + " | ".join(
             f"{k} sens@24 {v['sensitivity'][24]:.2f} act {v['action_change']:.2f}" for k, v in m["kinds"].items())
