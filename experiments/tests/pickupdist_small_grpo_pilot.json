@@ -1,6 +1,6 @@
 {
-  "description": "PILOT for pickupdist_{1p5b,3b}_grpo on pod: 3 full-size iterations per view and model; does LoRA + fp16 work on V100, and how long is an iteration?",
-  "notes": "Same per-iteration size as the real runs (8 seeds x K=8). Checks: vLLM generates with the LoRA adapter on V100 (sm_70, never tried before), the fp16 learner gives finite losses, rollout_vs_learner_logprob_gap stays small (weight sync), and how long collect / update take per iteration for each view. Set the real runs' slurm.time (and maybe iterations) from these numbers. Zero-shot greedy success is the iteration-0 eval.",
+  "description": "PILOT v2 for pickupdist_{1p5b,3b}_grpo on pod: 3 full-size iterations per view and model, after the v1 fixes (penalize invalid outputs, neutral answer example, history_len 16 for the partial view)",
+  "notes": "Same per-iteration size as the real runs (8 seeds x K=8). Checks: vLLM generates with the LoRA adapter on V100 (sm_70, never tried before), the fp16 learner gives finite losses, rollout_vs_learner_logprob_gap stays small (weight sync), and how long collect / update take per iteration for each view. Set the real runs' slurm.time (and maybe iterations) from these numbers. Zero-shot greedy success is the iteration-0 eval. v1 (2026-11-21, jobs 560815-560821): LoRA + fp16 + weight sync worked, but 1.5B full drifted to 53 percent invalid outputs (invalid_attempts=drop), 3B full collapsed to MOVE_FORWARD only (copied the prompt's example answer), 1.5B partial took ~70 min per iteration and 3B partial ran out of GPU memory (full history, ~4k-token prompts). v2 checks: invalid rate stays low after updates, 3B full keeps exploring (no zero-signal groups), partial iterations are fast enough and 3B fits in memory.",
   "task": "training",
   "seed": 0,
   "model": {
@@ -13,6 +13,7 @@
     "obs_format": "full_text",
     "history_format": "none",
     "history_len": null,
+    "answer_example": "neutral",
     "max_steps": 49,
     "allowed_actions": [
       "TURN_LEFT",
@@ -67,7 +68,8 @@
       },
       "env": {
         "obs_format": "text",
-        "history_format": "pairs"
+        "history_format": "pairs",
+        "history_len": 16
       },
       "grpo": {
         "advantage_mode": "episode",
@@ -93,7 +95,8 @@
       },
       "env": {
         "obs_format": "text",
-        "history_format": "pairs"
+        "history_format": "pairs",
+        "history_len": 16
       },
       "grpo": {
         "advantage_mode": "episode",

@@ -41,11 +41,15 @@ _FWD = {0: (1, 0), 1: (0, 1), 2: (-1, 0), 3: (0, -1)}
 _RIGHT = {0: (0, 1), 1: (-1, 0), 2: (0, -1), 3: (1, 0)}
 
 
+def _set(env: ShapedEnv, x: int, y: int, d: int) -> None:
+    """Move the agent without rendering an observation (works for full and partial views)."""
+    env.u.agent_pos = (x, y)
+    env.u.agent_dir = d
+
+
 def _place(env: ShapedEnv, x: int, y: int, d: int):
-    u = env.u
-    u.agent_pos = (x, y)
-    u.agent_dir = d
-    return env._obs({"mission": u.mission})
+    _set(env, x, y, d)
+    return env._obs({"mission": env.u.mission})
 
 
 def _opt_actions(env: ShapedEnv, seed: int, x: int, y: int, d: int) -> list[str]:
@@ -58,13 +62,13 @@ def _opt_actions(env: ShapedEnv, seed: int, x: int, y: int, d: int) -> list[str]
         cell = env.u.grid.get(nx, ny)
         if (nx, ny) != (x, y) and not (cell is None or cell.can_overlap()):
             continue  # blocked move: state unchanged, never optimal
-        _place(env, nx, ny, nd)
+        _set(env, nx, ny, nd)
         dist = env.ready_distance()
         if dist is not None and (best is None or dist < best):
             best, out = dist, [name]
         elif dist is not None and dist == best:
             out.append(name)
-    _place(env, x, y, d)
+    _set(env, x, y, d)
     return out
 
 
@@ -96,10 +100,13 @@ def labels_for(env: ShapedEnv, seed: int, x: int, y: int, d: int) -> dict | None
 
 
 def build(seeds: range, per_seed: int = 6, facing_target: int = 2, facing_wrong: int = 2,
-          rng_seed: int = 0) -> list[dict]:
+          rng_seed: int = 0, answer_example: str = "move_forward") -> list[dict]:
     """Per seed: up to ``facing_target`` states facing a target object, ``facing_wrong`` facing a wrong
     object, and ``per_seed`` other states, all at random placements. Facing states are oversampled because
-    uniform placement faces a target only ~4% of the time, too few to probe front_match."""
+    uniform placement faces a target only ~4% of the time, too few to probe front_match.
+
+    answer_example defaults to "move_forward" (prompt v6): the prompt the probed 7B models were trained on.
+    Models trained with the v7 default prompt need "neutral"."""
     rng = random.Random(rng_seed)
     states, seen = [], set()
     for seed in seeds:
@@ -123,7 +130,7 @@ def build(seeds: range, per_seed: int = 6, facing_target: int = 2, facing_wrong:
                 continue
             seen.add(key)
             messages = build_messages(obs.mission, obs_text, [], 0, ACTIONS, False,
-                                      obs_format="full_text", history_format="none")
+                                      obs_format="full_text", history_format="none", answer_example=answer_example)
             states.append({"seed": seed, "agent": [x, y, d], "mission": obs.mission, "messages": messages, **lab})
             quota[lab["front_match"]] -= 1
         env.close()
@@ -196,10 +203,13 @@ def extra_labels_env(env: ShapedEnv) -> dict:
 
 
 def with_all_labels(states: list[dict]) -> tuple[list[dict], dict]:
-    """(states with every label, every concept); the EXTRA_CONCEPTS labels are recomputed here. Full view only:
-    the partial-view probe states (analysis/probe_data_partial.py) live on branch victor."""
+    """(states with every label, every concept) for probe states of either view. Full-view states get the
+    EXTRA_CONCEPTS labels recomputed here; partial-view states (analysis/probe_data_partial.py, "view":
+    "partial") already carry all of theirs."""
     if states and states[0].get("view") == "partial":
-        raise NotImplementedError("partial-view probe states need analysis/probe_data_partial.py from branch victor")
+        from analysis import probe_data_partial
+
+        return states, dict(probe_data_partial.CONCEPTS)
     for s in states:
         s.update(extra_labels(s))
     concepts = {**CONCEPTS, **EXTRA_CONCEPTS}

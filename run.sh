@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # One entry point for every experiment: evaluation, GRPO training and probing. Each experiment is
-# experiments/<name>.json, and its "task" names the package that runs it (evaluation/, training/,
-# analysis/). Same layout as rust-ML-runtime/vllm_playground.
+# experiments/<name>.json, or experiments/<folder>/<name>.json (e.g. experiments/tests/ for smoke
+# tests, pilots and checks; found by name alone, its results go to results/<folder>/<name>/), and its "task"
+# names the package that runs it (evaluation/, training/, analysis/). Same layout as
+# rust-ML-runtime/vllm_playground.
 #
 #   ./run.sh <name>                      submit every run of experiments/<name>.json
 #   ./run.sh <name> --only distance      submit just the named run(s) (repeatable)
@@ -20,8 +22,8 @@
 # Clusters: slurm.cluster in the experiment ("pod" or "styx", rules in runner/config.py) must match the
 # cluster this runs on (detected from the hostname; override with CLUSTER=pod|styx).
 #
-# Results: results/<name>[_<tag>]/<run>/ (run_info.json, git.txt, env.txt + the task's own files;
-# error.txt if a run failed). Per job: results/<name>[_<tag>]/_jobs/<job>_<time>/ (spec.json, env.txt,
+# Results: results/[<folder>/]<name>[_<tag>]/<run>/ (run_info.json, git.txt, env.txt + the task's own files;
+# error.txt if a run failed). Per job: results/[<folder>/]<name>[_<tag>]/_jobs/<job>_<time>/ (spec.json, env.txt,
 # slurm log). Every run is appended to experiments/runs.tsv with its job id and the git commit.
 set -euo pipefail
 
@@ -33,7 +35,7 @@ RUN_LOG=$EXP_DIR/runs.tsv
 RESOLVE=(python3 -I slurms/resolve.py)
 TRACKED=(environments policy evaluation training analysis runner experiments slurms run.sh requirements.txt)
 
-usage() { sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 1; }
+usage() { sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 1; }
 
 detect_cluster() {
     case "$(hostname -f 2>/dev/null || hostname)" in
@@ -45,11 +47,15 @@ detect_cluster() {
 
 list_experiments() {
     echo "Experiments in $EXP_DIR/:"
-    for f in "$EXP_DIR"/*.json; do
-        [ -e "$f" ] || { echo "  (none yet)"; return; }
-        printf '  %-26s %-11s %s\n' "$(basename "$f" .json)" "$("${RESOLVE[@]}" "$f" --task 2>/dev/null || echo INVALID)" \
+    local f n=0
+    for f in "$EXP_DIR"/*.json "$EXP_DIR"/*/*.json; do
+        [ -e "$f" ] || continue
+        n=$((n + 1))
+        f_rel=${f#"$EXP_DIR"/}
+        printf '  %-32s %-11s %s\n' "${f_rel%.json}" "$("${RESOLVE[@]}" "$f" --task 2>/dev/null || echo INVALID)" \
             "$("${RESOLVE[@]}" "$f" --describe 2>&1 | head -1 | cut -c1-80)"
     done
+    [ "$n" -gt 0 ] || echo "  (none yet)"
 }
 
 local_run=0; dry_run=0; resume=0; after=""; after_kind=afterok; tag=""; only=()
@@ -70,9 +76,21 @@ while [ $# -gt 0 ]; do  # flags may come before or after the experiment name
     esac
 done
 [ ${#args[@]} -eq 1 ] || usage
-name=${args[0]}
+name=${args[0]%.json}
 conf=$EXP_DIR/$name.json
-[ -f "$conf" ] || { echo "No experiment '$name' ($conf not found)" >&2; list_experiments >&2; exit 1; }
+if [ ! -f "$conf" ]; then  # not at the top level: look one folder down (experiments/tests/<name>.json, ...)
+    matches=()
+    for f in "$EXP_DIR"/*/"$(basename "$name")".json; do [ -e "$f" ] && matches+=("$f"); done
+    if [ ${#matches[@]} -eq 1 ]; then
+        conf=${matches[0]}
+    elif [ ${#matches[@]} -gt 1 ]; then
+        echo "Experiment '$name' is ambiguous: ${matches[*]}; give the folder (e.g. tests/$name)" >&2; exit 1
+    else
+        echo "No experiment '$name' ($conf not found)" >&2; list_experiments >&2; exit 1
+    fi
+fi
+exp=${conf#"$EXP_DIR"/}; exp=${exp%.json}  # tests/smoke for experiments/tests/smoke.json: results/tests/smoke/
+name=$(basename "$exp")                    # bare name for Slurm job names
 
 task=$("${RESOLVE[@]}" "$conf" --task)  # also validates the whole experiment
 n_jobs=$("${RESOLVE[@]}" "$conf" --jobs)
@@ -85,7 +103,7 @@ if [ "$resume" -eq 1 ] && [ "$task" != training ]; then
 fi
 here=${CLUSTER:-$(detect_cluster)}
 
-out_name=$name${tag:+_$tag}
+out_name=$exp${tag:+_$tag}
 results=$RESULTS_ROOT/$out_name
 selected() { [ ${#only[@]} -eq 0 ] && return 0; printf '%s\n' "${only[@]}" | grep -qx "$1"; }
 
@@ -110,7 +128,7 @@ stamp=$(date +%Y%m%d-%H%M%S)
 
 record_run() {  # job id, run name, results dir
     [ -f "$RUN_LOG" ] || printf 'when\tjob_id\texperiment\trun\tgit_sha\tuncommitted_files\tresults\n' > "$RUN_LOG"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$name" "$2" "$git_sha" "$git_dirty" "$3" >> "$RUN_LOG"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$exp" "$2" "$git_sha" "$git_dirty" "$3" >> "$RUN_LOG"
 }
 
 for j in $(seq 0 $((n_jobs - 1))); do
@@ -119,7 +137,7 @@ for j in $(seq 0 $((n_jobs - 1))); do
     sel=()
     for r in $RUN_NAMES; do selected "$r" && sel+=("$r"); done
     [ ${#sel[@]} -eq 0 ] && continue
-    job_name="${out_name}:${JOB_KEY}"
+    job_name="${name}${tag:+_$tag}:${JOB_KEY}"
     # resources: typed GPU (e.g. gpu:h200-3g.71gb:1 on styx) and --mem only when the experiment sets one
     res=(--partition="$PARTITION" --cpus-per-task="$CPUS" --time="$TIME")
     [ "$GPUS" -gt 0 ] && res+=(--gres="gpu:${GPU_TYPE:+$GPU_TYPE:}$GPUS")

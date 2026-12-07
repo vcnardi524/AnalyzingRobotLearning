@@ -7,6 +7,8 @@ the last checkpoint of each run this compares, per layer:
   same reward, different seed   (distance_s0 vs distance_s1, semantic_s0 vs semantic_s1)
   different reward, same seed   (distance vs semantic within each seed)
   different reward and seed
+  trained vs base               (every model vs the untrained model; the only comparison with one reward,
+                                 e.g. the partial-view runs)
 If "same reward, different seed" is about as dissimilar as "different reward", single runs cannot
 attribute representation differences to the reward.
 """
@@ -34,14 +36,24 @@ def run(sources: list[str], out: str, device: str = "cpu") -> str:
     for d, _ in runs[1:]:
         if not filecmp.cmp(first, os.path.join(d, "states.jsonl"), shallow=False):
             raise SystemExit(f"probe states differ between {runs[0][0]} and {d}; CKA across runs needs identical inputs")
-    models = {f"{reward}_s{k}": (d, f"{reward}_{it}") for k, (d, it) in enumerate(runs) for reward in ("distance", "semantic")}
+    rewards = json.load(open(os.path.join(runs[0][0], "results.json"))).get("rewards", ["distance", "semantic"])
+    models = {f"{reward}_s{k}": (d, f"{reward}_{it}") for k, (d, it) in enumerate(runs) for reward in rewards}
 
     def load(m):
         d, name = models[m]
         return np.load(os.path.join(d, "hidden", f"{name}.npy"), mmap_mode="r")
 
     n_layers = load(next(iter(models))).shape[1]
-    res = {"runs": runs, "models": models, "n_layers": n_layers, "cka": {}, "kind": {}}
+    res = {"runs": runs, "rewards": rewards, "models": models, "n_layers": n_layers, "cka": {}, "kind": {}}
+    if os.path.exists(os.path.join(runs[0][0], "hidden", "base.npy")):  # every model vs the shared base model
+        base = np.load(os.path.join(runs[0][0], "hidden", "base.npy"), mmap_mode="r")
+        for m in models:
+            X = load(m)
+            res["cka"][f"base|{m}"] = [linear_cka(np.asarray(base[:, layer]), np.asarray(X[:, layer]), device)
+                                       for layer in range(n_layers)]
+            res["kind"][f"base|{m}"] = "trained vs base"
+            print(f"{'base':12s} vs {m:12s} ({'trained vs base':28s}) layers 18+: {np.mean(res['cka'][f'base|{m}'][18:]):.3f}",
+                  flush=True)
     for x, y in itertools.combinations(models, 2):
         rx, sx = x.split("_")
         ry, sy = y.split("_")

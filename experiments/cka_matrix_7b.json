@@ -1,0 +1,28 @@
+{
+  "description": "All-pairs CKA matrix of the 7B full-view GRPO models (base + every extracted checkpoint of 5 distance and 5 semantic runs), per layer, with an interactive layer slider",
+  "notes": "7B version of experiments/cka_matrix_1p5b.json (docs/probe_geometry.md, section 'All-pairs CKA matrix'). Run python -m analysis.cka_inputs_7b first: it links the saved hidden states of results/probing and results/probing_fine. Iterations 1, 2, 4, 8, 12, 16, 24, 32 exist for all 10 runs; late checkpoints only for seeds 0 and 4 (80), 1 (64) and 3 (48). Success = the greedy eval success training logged at each checkpoint (50 unseen rooms). Full view only: the 7B partial-view states were extracted at 4 layers, not all of them.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "cka_matrix"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 0,
+    "gpu_type": null,
+    "cpus": 8,
+    "mem": null,
+    "time": "4:00:00"
+  },
+  "runs": [
+    {
+      "name": "full",
+      "analysis": {"options": {"root": "results/probing_7b_all", "tags": "s0,s1,s2,s3,s4"}}
+    }
+  ]
+}

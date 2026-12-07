@@ -45,7 +45,8 @@ def gen_config(run: C.RunConfig) -> GenConfig:
 def episode_config(env: C.EnvConfig, run: C.RunConfig) -> EpisodeConfig:
     return EpisodeConfig(max_steps=env.max_steps, history_len=env.history_len, max_retries=env.max_retries,
                          allowed_actions=tuple(env.allowed_actions), reasoning=run.reasoning,
-                         obs_format=env.obs_format, history_format=env.history_format)
+                         obs_format=env.obs_format, history_format=env.history_format,
+                         answer_example=env.answer_example)
 
 
 def make_policy(model: C.ModelConfig, run: C.RunConfig):

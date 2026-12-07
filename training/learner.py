@@ -100,8 +100,10 @@ class Learner:
             order = samples[:]
             rng.shuffle(order)
             for mb in minibatches(order, g.minibatch_size):
-                normalizer = (sum(s.n_completion for s in mb) if g.loss_aggregation == "token_mean"
-                              else len(mb))
+                # weighted (cap_samples): the minibatch's loss is then a weighted mean, an unbiased
+                # estimate of the mean over every sample the cap left out
+                normalizer = (sum(s.weight * s.n_completion for s in mb) if g.loss_aggregation == "token_mean"
+                              else sum(s.weight for s in mb))
                 self.optimizer.zero_grad(set_to_none=True)
                 for micro in minibatches(mb, g.micro_batch_size):
                     batch = self._to_device(collate(micro, self.pad_id))
@@ -114,7 +116,7 @@ class Learner:
                     loss, st = grpo_loss(lp, batch["old_logprobs"], batch["advantages"],
                                          batch["completion_mask"], g.clip_eps, ref_logprobs=ref,
                                          kl_coef=g.kl_coef, aggregation=g.loss_aggregation,
-                                         normalizer=normalizer)
+                                         normalizer=normalizer, weights=batch["weights"])
                     self.scaler.scale(loss).backward()
                     st["loss"] = loss.item()
                     for k, v in st.items():

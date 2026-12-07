@@ -1,0 +1,54 @@
+{
+  "description": "Probe the 1.5B PARTIAL-view GRPO checkpoints (distance reward, seeds 0-2) against the base model: trajectory probe states with history -> hidden states -> probes + CKA",
+  "notes": "Partial-view prompts depend on the history, so the probe states come from scripted trajectories instead of random placements (analysis/probe_data_partial.py: a BFS expert with 30% random moves that wanders 3-8 steps after reaching a target; 12 states per env seed 0-249, half with no target in view). Rendered exactly like training: text view + last 16 (view, action) pairs, prompt v7 neutral (checked identical to the training prompts). Concepts: the full-view ones plus target_visible, target_memory (target out of view now: seen in the shown history or not) and target_side (target out of view: left or right of the heading, only answerable from the history). Only the distance reward was trained with a partial view, so each checkpoint is compared with the base model (and across seeds), not with another reward. Follow-ups: experiments/representation_controls_1p5b.json. Iterations: every saved checkpoint except iter_0000 (identical to base: all LoRA B weights are zero), so the probe-geometry analysis (experiments/probe_geometry_1p5b.json) can follow training closely; the follow-ups compare at 80.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "dtype": "float16"
+  },
+  "analysis": {
+    "mode": "probe",
+    "view": "partial",
+    "answer_example": "neutral",
+    "history_len": 16,
+    "seeds": "0-249",
+    "iterations": "1,2,4,8,12,16,24,32,48,64,80",
+    "batch_size": 8
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "gpu",
+    "gpus": 1,
+    "gpu_type": null,
+    "cpus": 6,
+    "mem": "48G",
+    "time": "8:00:00"
+  },
+  "runs": [
+    {
+      "name": "s0",
+      "analysis": {
+        "train_runs": {
+          "distance": "results/pickupdist_1p5b_grpo/partial_distance_s0"
+        }
+      }
+    },
+    {
+      "name": "s1",
+      "analysis": {
+        "train_runs": {
+          "distance": "results/pickupdist_1p5b_grpo/partial_distance_s1"
+        }
+      }
+    },
+    {
+      "name": "s2",
+      "analysis": {
+        "train_runs": {
+          "distance": "results/pickupdist_1p5b_grpo/partial_distance_s2"
+        }
+      }
+    }
+  ]
+}

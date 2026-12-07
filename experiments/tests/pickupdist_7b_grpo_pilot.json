@@ -13,6 +13,7 @@
     "id": "BabyAI-PickupDist-v0",
     "obs_format": "full_text",
     "history_format": "none",
+    "answer_example": "move_forward",
     "max_steps": 49,
     "allowed_actions": [
       "TURN_LEFT",

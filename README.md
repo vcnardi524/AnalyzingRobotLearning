@@ -21,6 +21,9 @@ represent an obstacle without acting on it. The report template is
 
 Details: [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) · [docs/probing.md](docs/probing.md) (representations) · `results/report/REPORT.md` (auto-generated report, on styx).
 
+The same analyses on the 1.5B runs (full view: distance vs semantic; partial view: trained vs base, with trajectory probe states): [docs/probing_1p5b.md](docs/probing_1p5b.md).
+How the probe directions are arranged in each checkpoint's own PCA space, and how their angles change over training: [docs/probe_geometry.md](docs/probe_geometry.md).
+
 **1. Observation format decides whether RL can start.** The untrained model can't read an ASCII map (0% success). It can read a text description: 20% greedy, about 46% when sampling. So all training uses text.
 
 ![zero-shot success, grid vs text](results/figures/observation_formats.png)
@@ -131,6 +134,17 @@ model's top 8 of 3,584 directions.
 - **PCA pictures mislead here:** the top 3 components hold under 5% of each probe direction on average.
 
 ![probe rotation](results/figures/paper_probe_rotation.png)
+
+All summary graphs: [results/figures/probe_geometry_7b/](results/figures/probe_geometry_7b/).
+
+**13. All-pairs similarity of 89 full-view models** (base plus 88 checkpoints; Victor's CKA matrix, [docs/probe_geometry.md](docs/probe_geometry.md)).
+Models are nearly identical up to about layer 13 and differ more after that. At layer 21, pairs on the same side of 80% success are more
+alike (0.87 when both are at or above it, 0.85 when both are below) than mixed pairs (0.79). Most models below 80% are early checkpoints, so
+this does not separate skill from training time. Download [cka_matrix.html](results/figures/cka_matrix_7b/cka_matrix.html) and open it in a
+browser for a layer slider.
+
+![mean CKA by success group](results/figures/cka_matrix_7b/groups_thr80.png)
+![CKA matrix, layer 21](results/figures/cka_matrix_7b/cka_matrix_L21.png)
 
 Details: [docs/representation_analysis.md](docs/representation_analysis.md).
 

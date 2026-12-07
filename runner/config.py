@@ -27,6 +27,7 @@ BACKENDS = ("vllm", "hf", "random")
 OBS_FORMATS = ("grid", "text", "full_grid", "full_text")
 FULL_OBS_FORMATS = ("full_grid", "full_text")  # need MiniGridEnv(full_obs=True)
 HISTORY_FORMATS = ("pairs", "actions", "none")
+ANSWER_EXAMPLES = ("neutral", "move_forward")  # the answer-format example in the system prompt (policy/prompt.py)
 
 
 class ConfigError(ValueError):
@@ -70,6 +71,11 @@ class EnvConfig:
                                kind=str, choices=HISTORY_FORMATS)
     history_len: int | None = _opt(None, "previous steps shown: null/'all' = every step, N = last N",
                                    kind="opt_int_all")
+    answer_example: str = _opt("neutral", "answer format shown in the system prompt: neutral = {\"action\": "
+                               "\"ACTION_NAME\"} (prompt v7, default); move_forward = the old example "
+                               "{\"action\": \"MOVE_FORWARD\"} (prompt v1-v6, every run before 2026-11-21). "
+                               "Small models copy a concrete example (3B chose MOVE_FORWARD 100% of the time)",
+                               kind=str, choices=ANSWER_EXAMPLES)
     max_steps: int = _opt(64, "our step cap (the env also has its own limit)", kind=int)
     max_retries: int = _opt(2, "re-prompts after an invalid output before invalid_termination", kind=int)
     allowed_actions: list = _opt(help="actions the model may choose", factory=lambda: list(ALL_ACTIONS),
@@ -225,6 +231,7 @@ def _check_type(f, value, where: str):
         "str_list": isinstance(value, list) and all(isinstance(v, str) for v in value),
         "str_dict": isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str)
                                                     for k, v in value.items()),
+        "dict_list": isinstance(value, list) and all(isinstance(v, dict) for v in value),
     }[kind]
     if not ok:
         raise ConfigError(f"{where}: {f.name} has the wrong type: {value!r}")

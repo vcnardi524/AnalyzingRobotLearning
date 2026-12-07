@@ -1,0 +1,62 @@
+{
+  "description": "SMOKE TEST of curriculum training (pod, 1.5B): 2 tiny stages + an eval-only level, built to hit every code path, not to learn",
+  "notes": "Checks the curriculum code (training/curriculum.py, train_curriculum in training/__main__.py) on a GPU before real runs. Tiny on purpose: 2 rooms x K=4 per iteration, short step caps, 4 eval rooms. threshold 0.99 + max_iterations 3 make each stage STALL after 3 iterations and advance (on_stage_stall advance), so the run walks through both stages and finishes (DONE) after ~6 iterations. PutNextLocal is in on purpose (sparse reward: the ShapedEnv guard; it used to crash on its two-object mission). max_update_samples 128 so the stratified cap triggers (2 x 4 x up to 32 steps). stage_checkpoint_schedule 1,2 and stage_eval_every 2 exercise scheduled checkpoints and light evals; stage ends exercise full evals. slurm.time 0:45:00 leaves a ~15 min time budget, so the first job should stop with exit 3 partway through; resubmitting with --only s0 --resume then tests resume (the stage must continue where it stopped).",
+  "task": "training",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "backend": "vllm",
+    "dtype": "float16",
+    "max_model_len": 8192
+  },
+  "env": {
+    "id": "BabyAI-GoToObj-v0",
+    "obs_format": "text",
+    "history_format": "pairs",
+    "history_len": 16,
+    "answer_example": "neutral",
+    "max_steps": 32,
+    "allowed_actions": ["TURN_LEFT", "TURN_RIGHT", "MOVE_FORWARD", "PICKUP", "DROP", "TOGGLE"]
+  },
+  "grpo": {
+    "iterations": 8,
+    "seeds_per_iteration": 2,
+    "k": 4,
+    "reasoning": false,
+    "reward": "env",
+    "shaping": "none",
+    "advantage_mode": "episode",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "learning_rate": 2e-06,
+    "kl_coef": 0.0,
+    "minibatch_size": 128,
+    "micro_batch_size": 4,
+    "max_update_samples": 128,
+    "eval_seeds": "0-3",
+    "curriculum": [
+      {"id": "BabyAI-GoToObj-v0", "max_steps": 32},
+      {"id": "BabyAI-PutNextLocal-v0", "max_steps": 32, "seeds_per_iteration": 1}
+    ],
+    "eval_envs": [{"id": "BabyAI-UnlockLocal-v0", "max_steps": 16}],
+    "stage_threshold": 0.99,
+    "stage_window": 2,
+    "stage_min_iterations": 1,
+    "stage_max_iterations": 3,
+    "on_stage_stall": "advance",
+    "stage_checkpoint_schedule": "1,2",
+    "stage_eval_every": 2
+  },
+  "slurm": {
+    "cluster": "pod",
+    "partition": "gpu",
+    "gpus": 1,
+    "gpu_type": null,
+    "cpus": 6,
+    "mem": "48G",
+    "time": "0:45:00"
+  },
+  "runs": [
+    {"name": "s0"}
+  ]
+}

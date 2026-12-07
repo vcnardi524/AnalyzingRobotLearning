@@ -6,6 +6,7 @@
   "env": {
     "id": "BabyAI-GoToRedBallNoDists-v0",
     "obs_format": "grid",
+    "answer_example": "move_forward",
     "max_steps": 64
   },
   "slurm": {

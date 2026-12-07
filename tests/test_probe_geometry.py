@@ -35,7 +35,7 @@ def _fake_run(root, tag, states, concepts, rng):
 @pytest.fixture(scope="module")
 def fake_root(tmp_path_factory):
     root = tmp_path_factory.mktemp("probing")
-    states = probe_data.build(range(0, 60), rng_seed=0)
+    states = probe_data.build(range(0, 60), rng_seed=0, answer_example="neutral")
     _, concepts = probe_data.with_all_labels([dict(s) for s in states])
     for k, tag in enumerate(("s0", "s1")):
         _fake_run(str(root), tag, states, concepts, np.random.default_rng(k))

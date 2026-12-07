@@ -56,17 +56,18 @@ def _r(name, path, **f):
     return Run(name, path, f)
 
 
-def design(name: str, iteration: int | None) -> dict:
-    """Runs (+ positive-control runs) and how to test them."""
+def design(name: str, iteration: int | None, root: str = P, tags: list[str] | None = None) -> dict:
+    """Runs (+ positive-control runs) and how to test them. root/tags: where the main design's probing dirs
+    are (default: the 7B runs, results/probing/{initial,seed1..4})."""
     if name in ("main", "strong"):
-        tags = ["initial", "seed1", "seed2", "seed3", "seed4"] if name == "main" else \
-               ["strong_seed0", "strong_seed1", "strong_seed2"]
+        tags = tags or (["initial", "seed1", "seed2", "seed3", "seed4"] if name == "main" else
+                        ["strong_seed0", "strong_seed1", "strong_seed2"])
         it = iteration or 32
         runs, ctrl = [], []
         for k, t in enumerate(tags):
             for rw in ("distance", "semantic"):
-                runs.append(_r(f"{rw}_s{k}", f"{P}/{t}/hidden/{rw}_{it}.npy", reward=rw, family=k))
-                ctrl.append(_r(f"{rw}_s{k}_it4", f"{P}/{t}/hidden/{rw}_4.npy", reward=rw, family=k, stage="early"))
+                runs.append(_r(f"{rw}_s{k}", f"{root}/{t}/hidden/{rw}_{it}.npy", reward=rw, family=k))
+                ctrl.append(_r(f"{rw}_s{k}_it4", f"{root}/{t}/hidden/{rw}_4.npy", reward=rw, family=k, stage="early"))
         return {"runs": runs, "tests": {"reward": ("distance", "semantic")}, "unit": ["family"],
                 "scope": "across_family", "stage_control": ctrl, "iteration": it}
     if name == "noise":
@@ -233,10 +234,15 @@ def main(argv=None):
     p.add_argument("--iteration", type=int, default=None)
     p.add_argument("--layers", default=",".join(map(str, LAYERS)))
     p.add_argument("--no-probes", action="store_true")
+    p.add_argument("--root", default=P, help="main/strong: directory holding the probing dirs")
+    p.add_argument("--tags", default=None, help="main/strong: comma-separated probing dirs under --root "
+                                                "(default: the 7B ones); states and base come from the first")
     p.add_argument("--out", default="results/report")
     a = p.parse_args(argv)
     t0 = time.time()
-    des = design(a.design, a.iteration)
+    tags = a.tags.split(",") if a.tags else None
+    des = design(a.design, a.iteration, a.root, tags)
+    ref = f"{a.root}/{tags[0]}" if tags else f"{P}/initial"
     runs = [r for r in des["runs"] if os.path.exists(r.path)]
     missing = [r.name for r in des["runs"] if not os.path.exists(r.path)]
     if missing:
@@ -244,10 +250,10 @@ def main(argv=None):
     if len(runs) < 2:
         raise SystemExit("fewer than 2 runs available")
     ctrl = [r for r in des.get("stage_control", []) if os.path.exists(r.path)]
-    states = probe_data.load(f"{P}/initial/states.jsonl")
+    states = probe_data.load(f"{ref}/states.jsonl")
     seeds = np.array([s["seed"] for s in states])
     test_rows = seeds % 5 == 0
-    base = np.load(f"{P}/initial/hidden/base.npy", mmap_mode="r")
+    base = np.load(f"{ref}/hidden/base.npy", mmap_mode="r")
     factor_keys = sorted({k for r in runs for k in r.factors})
     layers = [int(x) for x in a.layers.split(",")]
     print(f"design {a.design}: {len(runs)} runs, factors {factor_keys}, layers {layers}", flush=True)
@@ -299,9 +305,7 @@ def main(argv=None):
             + f"  ({time.time() - t0:.0f}s)", flush=True)
 
     if not a.no_probes:
-        for s, e in zip(states, [probe_data.extra_labels(s) for s in states]):
-            s.update(e)
-        concepts = {**probe_data.CONCEPTS, **probe_data.EXTRA_CONCEPTS}
+        states, concepts = probe_data.with_all_labels(states)
         train, val, test = seed_split(seeds)
         scores = {}
         for r in runs:

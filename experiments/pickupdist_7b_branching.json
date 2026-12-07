@@ -10,6 +10,7 @@
     "max_model_len": 2048
   },
   "env": {
+    "answer_example": "move_forward",
     "id": "BabyAI-PickupDist-v0",
     "obs_format": "full_text",
     "history_format": "none",

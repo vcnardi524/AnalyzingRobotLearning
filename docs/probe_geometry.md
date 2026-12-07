@@ -96,3 +96,55 @@ Runtime: CPU, a few hours per view. It refits about 50 probes per checkpoint and
 - This module runs no significance tests. The spread across seeds (thin lines) is its noise reference. For the 7B runs,
   `analysis/full/geometry_tests.py` adds them; the results are in [representation_analysis.md](representation_analysis.md)
   ("Probe geometry").
+
+## All-pairs CKA matrix
+
+`analysis/cka_matrix.py`, experiment `experiments/cka_matrix_1p5b.json`. This is one square matrix per view.
+- **Rows and columns:** the same models. That's base plus every checkpoint (1–80) of every reward and seed: 67
+  models for the full view, 34 for the partial view.
+- **Cells:** linear CKA between two models on the same probe states, for one layer. The diagonal is 1.
+- **Order:** by benchmark success, the greedy success on 50 unseen rooms that training logged at that
+  checkpoint.
+
+Layers are kept separate, not averaged.
+
+| file | contents |
+|---|---|
+| `cka_matrix.html` | self-contained page, opens in any browser: a **layer slider**, ordering by success or grouped (reward → seed → iteration), hover readout of every cell, colour range shared by all layers or fitted to the shown layer, CSV export of the shown layer, and an adjustable success threshold |
+| `groups_thr80.json` / `.png` | per layer, the mean (and SD) CKA over pairs of different models: both ≥ 80% success, both < 80%, and one of each; never a model with itself. The page shows the same numbers for the shown layer and a chart across layers, and recomputes them for any threshold |
+| `cka_matrix.json` | every model (run, reward, iteration, success) and `cka[layer][i][j]` |
+| `cka_matrix_L<layer>.png` | static versions for a few layers |
+
+**Caveats**
+- Success comes from 50 episodes, so it is accurate to only about ±6–7 points. Neighbours in the success order
+  are often tied.
+- The < 80% group is mostly early checkpoints, which all sit close to the base model. They are expected to be
+  similar to each other for that reason alone.
+- Each group mixes pairs from the same run (for example iterations 64 and 80 of one seed) with pairs from
+  different runs. The grouped ordering and the hover readout separate the two.
+
+### 7B full view (`experiments/cka_matrix_7b.json`)
+
+```bash
+python -m analysis.cka_inputs_7b          # links the saved 7B hidden states into results/probing_7b_all
+./run.sh cka_matrix_7b --tag v2           # CPU, about 11 minutes
+```
+
+The graphs and the page are in [results/figures/cka_matrix_7b/](../results/figures/cka_matrix_7b/); everything else is in
+`results/cka_matrix_7b_v2/full/` on styx. There are 89 models, which is base plus 88 checkpoints of 5 distance and 5 semantic
+runs. Iterations 1–32 exist for every run; late checkpoints only for seeds 0 and 4 (80), 1 (64) and 3 (48). Ignore the figures in
+`results/cka_matrix_7b/`: they were drawn before the layer-0 fix below.
+
+Mean CKA between different models (21 models at or above 80% success, 68 below):
+
+| layer | both ≥ 80% | both < 80% | one of each |
+|---|---|---|---|
+| 14 | 0.948 | 0.953 | 0.949 |
+| 21 | 0.872 | 0.854 | 0.788 |
+| 28 | 0.759 | 0.729 | 0.666 |
+
+Success and training time go together here (most models below 80% are early checkpoints), so this table alone does not show
+that skill makes models similar.
+
+**Layer 0 is undefined.** Every prompt ends in the same token, so its embedding does not vary over the states and CKA is 0/0. The matrix
+holds NaN there, the page draws it grey, and the group means leave it out. Before this was handled, it made every static matrix one colour.

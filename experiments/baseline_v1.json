@@ -13,6 +13,7 @@
     "obs_format": "grid",
     "history_format": "pairs",
     "history_len": null,
+    "answer_example": "move_forward",
     "max_steps": 64
   },
   "slurm": {

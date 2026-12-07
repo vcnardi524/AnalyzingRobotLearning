@@ -74,8 +74,11 @@ def group_test(M: np.ndarray, labels: list[str]) -> dict:
         b = [M[i, j] for i, j in itertools.combinations(range(n), 2) if lab[i] != lab[j]]
         return float(np.mean(w) - np.mean(b)), float(np.mean(w)), float(np.mean(b))
 
-    obs, w, b = stat(labels)
     groups = sorted(set(labels))
+    if len(groups) < 2:  # one reward (e.g. the partial-view runs): only the mean pairwise overlap
+        w = float(np.mean([M[i, j] for i, j in itertools.combinations(range(n), 2)]))
+        return {"within": w, "between": None, "diff": None, "p_perm": None, "n_relabelings": 0}
+    obs, w, b = stat(labels)
     n0 = labels.count(groups[0])
     perms = []
     for idx in itertools.combinations(range(n), n0):
@@ -87,7 +90,9 @@ def group_test(M: np.ndarray, labels: list[str]) -> dict:
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--tags", default="auto", help="probing dirs under results/probing (auto = initial + seed*)")
+    p.add_argument("--tags", default="auto", help="probing dirs under --root (auto = initial + seed*)")
+    p.add_argument("--root", default="results/probing", help="directory holding the probing dirs")
+    p.add_argument("--rewards", default="distance,semantic", help="rewards in every probing dir (one is allowed)")
     p.add_argument("--k", type=int, default=16)
     p.add_argument("--probe-layers", default="20,24,28")
     p.add_argument("--iteration", default="32", help="checkpoint compared for EVERY run (32 exists in all runs and is "
@@ -95,7 +100,7 @@ def main(argv=None):
     p.add_argument("--out", default="results/probing/update_subspace")
     a = p.parse_args(argv)
     t0 = time.time()
-    root = "results/probing"
+    root = a.root
     tags = (["initial"] + sorted(os.path.basename(d) for d in glob.glob(f"{root}/seed[0-9]*")) if a.tags == "auto"
             else a.tags.split(","))
     tags = [t for t in tags if os.path.exists(f"{root}/{t}/results.json")]
@@ -111,7 +116,7 @@ def main(argv=None):
         it = max(its) if a.iteration == "max" else int(a.iteration)
         if it not in its:
             raise SystemExit(f"{t} has no iteration {it} (has {its})")
-        for reward in ("distance", "semantic"):
+        for reward in a.rewards.split(","):
             runs[f"{reward}_s{k_seed}"] = (f"{root}/{t}/hidden/{reward}_{it}.npy", reward, t, it)
     names = list(runs)
     labels = [runs[n][1] for n in names]
@@ -146,14 +151,13 @@ def main(argv=None):
             keep_bases[layer] = (bases, D)
         g = rec["group_test"]
         print(f"layer {layer:2d}: size {np.mean(list(rec['size'].values())):.2f}  shift {np.mean(list(rec['shift'].values())):.2f}  "
-              f"overlap within {g['within']:.3f} between {g['between']:.3f} (p={g['p_perm']:.2f}, chance {a.k / d:.4f})  "
+              + (f"overlap within {g['within']:.3f} between {g['between']:.3f} (p={g['p_perm']:.2f}, chance {a.k / d:.4f})  "
+                 if g["between"] is not None else f"overlap between runs {g['within']:.3f} (chance {a.k / d:.4f})  ") +
               f"shared-LOO {np.mean(list(rec['shared_loo'].values())):.2f} vs own {np.mean(list(rec['own_topk'].values())):.2f}",
               flush=True)
 
     # what does the update encode? probes on H_r, on D_r, and on D_r projected onto the shared (LOO) subspace
-    for s, e in zip(states, [probe_data.extra_labels(s) for s in states]):
-        s.update(e)
-    concepts = {**probe_data.CONCEPTS, **probe_data.EXTRA_CONCEPTS}
+    states, concepts = probe_data.with_all_labels(states)
     seeds = np.array([s["seed"] for s in states])
     train, val, test = seed_split(seeds)
     out["content"] = {}

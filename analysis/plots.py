@@ -12,11 +12,27 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 COLORS = {"base": "#7f7f7f", "distance": "#1f77b4", "semantic": "#d62728"}
 _OTHER = ("#2ca02c", "#ff7f0e", "#8c564b", "#e377c2")
+PAIR_COLOR = "#9467bd"
 
 
 def color(name: str) -> str:
     """One colour per reward (also for rewards other than distance / semantic)."""
     return COLORS.get(name, _OTHER[sum(map(ord, name)) % len(_OTHER)])
+
+
+def rewards_of(res: dict) -> list[str]:
+    """The rewards a probe/reprobe result compares (older 7B results predate the "rewards" key)."""
+    if "rewards" in res:
+        return list(res["rewards"])
+    return sorted({k.split("_")[0] for k in res["probes"] if "_" in k}, key=lambda r: (r != "distance", r))
+
+
+def _grid(n: int, cols: int = 3):
+    rows_n = -(-n // cols)
+    fig, axes = plt.subplots(rows_n, cols, figsize=(5 * cols, 3.8 * rows_n), sharex=True, squeeze=False)
+    for ax in list(axes.flat)[n:]:
+        ax.axis("off")
+    return fig, axes
 
 
 def _layers(res):
@@ -25,13 +41,13 @@ def _layers(res):
 
 def probe_by_layer(res: dict, out: str, iteration: int) -> str:
     concepts = list(res["concepts"])
-    fig, axes = plt.subplots(2, 3, figsize=(15, 8), sharex=True)
+    fig, axes = _grid(len(concepts))
     for ax, c in zip(axes.flat, concepts):
         meta = res["concepts"][c]
-        for name, key in (("base", "base"), ("distance", f"distance_{iteration}"), ("semantic", f"semantic_{iteration}")):
+        for name, key in [("base", "base")] + [(r, f"{r}_{iteration}") for r in rewards_of(res)]:
             scores = [r["test"] for r in res["probes"][key][c]]
             ax.plot(_layers(res), scores, label=f"{name}" + ("" if name == "base" else f" @{iteration}"),
-                    color=COLORS[name], lw=2 if name != "base" else 1.5, ls="-" if name != "base" else "--")
+                    color=color(name), lw=2 if name != "base" else 1.5, ls="-" if name != "base" else "--")
         ax.axhline(res["probes"]["base"][c][0]["baseline"], color="k", lw=0.8, ls=":", label="trivial baseline")
         ax.set_title(f"{c} ({meta['group']}, {'R²' if meta['kind'] == 'regression' else 'accuracy'})")
         ax.set_xlabel("layer (0 = embeddings)")
@@ -49,16 +65,16 @@ def probe_over_training(res: dict, out: str) -> str:
     """Score at a fixed mid/late layer band (mean of the best 5 layers of the base model) vs iteration."""
     concepts = list(res["concepts"])
     iters = [0] + res["iterations"]
-    fig, axes = plt.subplots(2, 3, figsize=(15, 8), sharex=True)
+    fig, axes = _grid(len(concepts))
     for ax, c in zip(axes.flat, concepts):
         base = [r["test"] for r in res["probes"]["base"][c]]
         band = sorted(range(len(base)), key=lambda i: base[i])[-5:]
-        for name in ("distance", "semantic"):
+        for name in rewards_of(res):
             ys = []
             for it in iters:
                 key = "base" if it == 0 else f"{name}_{it}"
                 ys.append(sum(res["probes"][key][c][i]["test"] for i in band) / len(band))
-            ax.plot(iters, ys, marker="o", color=COLORS[name], label=name)
+            ax.plot(iters, ys, marker="o", color=color(name), label=name)
         ax.set_title(f"{c}: mean of base's best 5 layers {sorted(band)}", fontsize=9)
         ax.set_xlabel("GRPO iteration")
         ax.set_xscale("symlog", linthresh=4)
@@ -73,19 +89,25 @@ def probe_over_training(res: dict, out: str) -> str:
 
 
 def cka_plots(res: dict, out: str) -> str:
+    rewards = rewards_of(res)
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(14, 5))
     last = res["iterations"][-1]
-    for pair, color, label in ((f"base|distance_{last}", COLORS["distance"], f"base vs distance@{last}"),
-                               (f"base|semantic_{last}", COLORS["semantic"], f"base vs semantic@{last}"),
-                               (f"distance_{last}|semantic_{last}", "#9467bd", f"distance@{last} vs semantic@{last}")):
-        a1.plot(_layers(res), res["cka"][pair], color=color, label=label, lw=2)
+    lines = [(f"base|{r}_{last}", color(r), f"base vs {r}@{last}") for r in rewards]
+    if len(rewards) == 2:
+        a, b = rewards
+        lines.append((f"{a}_{last}|{b}_{last}", PAIR_COLOR, f"{a}@{last} vs {b}@{last}"))
+    for pair, col, label in lines:
+        a1.plot(_layers(res), res["cka"][pair], color=col, label=label, lw=2)
     a1.set_title("Linear CKA by layer (1 = same representation)")
     a1.set_xlabel("layer")
     a1.grid(alpha=0.3)
     a1.legend(fontsize=8)
+    # right: over training, between the two rewards if there are two, else each checkpoint vs base
+    a, b = (rewards[0], rewards[1]) if len(rewards) == 2 else ("base", rewards[0])
     for it in res["iterations"]:
-        a2.plot(_layers(res), res["cka"][f"distance_{it}|semantic_{it}"], label=f"iter {it}", lw=1.5)
-    a2.set_title("CKA(distance, semantic) by layer, over training")
+        key = f"{a}_{it}|{b}_{it}" if a != "base" else f"base|{b}_{it}"
+        a2.plot(_layers(res), res["cka"][key], label=f"iter {it}", lw=1.5)
+    a2.set_title(f"CKA({a}, {b}) by layer, over training")
     a2.set_xlabel("layer")
     a2.grid(alpha=0.3)
     a2.legend(fontsize=8)
@@ -109,16 +131,15 @@ def reprobe_plots(results_path: str) -> list[str]:
     out = os.path.dirname(results_path)
     name = os.path.basename(results_path)[len("results_"):-len(".json")]
     concepts = list(res["concepts"])
+    rewards = rewards_of(res)
     its = sorted({int(k.split("_")[1]) for k in res["probes"] if "_" in k})
     last = its[-1]
     n_layers = len(next(iter(res["probes"]["base"].values())))
-    cols = 3
-    rows_n = -(-len(concepts) // cols)
-    fig, axes = plt.subplots(rows_n, cols, figsize=(15, 3.6 * rows_n), sharex=True)
+    fig, axes = _grid(len(concepts))
     for ax, c in zip(axes.flat, concepts):
         meta = res["concepts"][c]
-        for label, key in (("base", "base"), (f"distance @{last}", f"distance_{last}"), (f"semantic @{last}", f"semantic_{last}")):
-            col = COLORS[label.split()[0]]
+        for label, key in [("base", "base")] + [(f"{r} @{last}", f"{r}_{last}") for r in rewards]:
+            col = color(label.split()[0])
             ax.plot(range(n_layers), [r["test"] for r in res["probes"][key][c]], label=label, color=col,
                     ls="--" if key == "base" else "-", lw=1.5 if key == "base" else 2)
         ax.axhline(res["probes"]["base"][c][0]["baseline"], color="k", lw=0.8, ls=":", label="trivial baseline")
@@ -126,8 +147,6 @@ def reprobe_plots(results_path: str) -> list[str]:
         ax.set_title(f"{c} ({meta['group']}, {'R²' if meta['kind'] == 'regression' else 'acc'}, "
                      f"n_test={res['probes']['base'][c][0]['n_test']})", fontsize=9)
         ax.grid(alpha=0.3)
-    for ax in list(axes.flat)[len(concepts):]:
-        ax.axis("off")
     axes.flat[0].legend(fontsize=7)
     fig.suptitle(f"Probe test score by layer (shaded: band {res['band'][0]}-{res['band'][-1]} used for the tests)")
     fig.tight_layout()
@@ -135,10 +154,11 @@ def reprobe_plots(results_path: str) -> list[str]:
     fig.savefig(p1, dpi=130)
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(10, 0.55 * len(concepts) * 3 + 1))
+    pairs = [(f"{r}_{last}", "base", color(r)) for r in rewards]
+    if len(rewards) == 2:
+        pairs.append((f"{rewards[0]}_{last}", f"{rewards[1]}_{last}", PAIR_COLOR))
+    fig, ax = plt.subplots(figsize=(10, 0.55 * len(concepts) * len(pairs) + 1))
     yt, labels = [], []
-    pairs = ((f"distance_{last}", "base", COLORS["distance"]), (f"semantic_{last}", "base", COLORS["semantic"]),
-             (f"distance_{last}", f"semantic_{last}", "#9467bd"))
     y = 0
     for c in concepts:
         for x, b, col in pairs:
@@ -183,8 +203,11 @@ def update_subspace_plots(results_path: str) -> list[str]:
     axes[1].legend(fontsize=8)
     w = [res["layers"][str(la)]["group_test"]["within"] for la in layers]
     b = [res["layers"][str(la)]["group_test"]["between"] for la in layers]
-    axes[2].plot(layers, w, color="#2a78d6", lw=2, label="same reward")
-    axes[2].plot(layers, b, color="#eb6834", lw=2, ls="--", label="different reward")
+    if any(v is None for v in b):  # one reward: mean overlap between runs (seeds)
+        axes[2].plot(layers, w, color="#2a78d6", lw=2, label="between runs")
+    else:
+        axes[2].plot(layers, w, color="#2a78d6", lw=2, label="same reward")
+        axes[2].plot(layers, b, color="#eb6834", lw=2, ls="--", label="different reward")
     axes[2].axhline(res["chance_overlap"], color="k", lw=0.8, ls=":", label="chance")
     axes[2].set_title(f"subspace overlap between runs (top-{res['k']} directions)")
     axes[2].legend(fontsize=8)

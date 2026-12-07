@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CKA between every two models</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --reward-base: #8c8b86; --reward-distance: #00b894; --reward-semantic: #f47230; --reward-other: #6a4ce2;
+  --g-hh: #6a4ce2; --g-ll: #ee7fac; --g-hl: #f2a600;
+  --ramp: #cce3fd,#b6d5f8,#9dc8f7,#84b9f3,#6aabf1,#519ced,#338ced,#257de0,#2370cd,#1b64be,#1757ac,#0f4a96,#0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --reward-base: #8c8b86; --reward-distance: #00a888; --reward-semantic: #e76624; --reward-other: #9887ef;
+    --g-hh: #9887ef; --g-ll: #e24d8b; --g-hl: #d28e05;
+    --ramp: #0e3d7e,#0f4a96,#1757ac,#1b64be,#2370cd,#257de0,#338ced,#519ced,#6aabf1,#84b9f3,#9dc8f7,#b6d5f8,#cce3fd;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --reward-base: #8c8b86; --reward-distance: #00a888; --reward-semantic: #e76624; --reward-other: #9887ef;
+  --g-hh: #9887ef; --g-ll: #e24d8b; --g-hl: #d28e05;
+  --ramp: #0e3d7e,#0f4a96,#1757ac,#1b64be,#2370cd,#257de0,#338ced,#519ced,#6aabf1,#84b9f3,#9dc8f7,#b6d5f8,#cce3fd;
+}
+html, body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px; box-sizing: border-box; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 16px; max-width: 980px; }
+.controls { display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: center; margin-bottom: 16px; }
+.controls label, .controls legend { color: var(--text-secondary); font-size: 13px; }
+.controls fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 12px; align-items: center; }
+.layer-ctl { display: flex; align-items: center; gap: 10px; }
+.layer-ctl input[type=range] { width: 340px; }
+.layer-val { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 92px; }
+input[type=number] { width: 56px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.stat .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .k { color: var(--text-secondary); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.stat .k i { display: inline-block; width: 14px; height: 2px; border-radius: 1px; }
+.legend-row { display: flex; gap: 16px; flex-wrap: wrap; color: var(--text-secondary); font-size: 12px; margin: 6px 0 0; }
+.legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-row .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.scale { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.scale canvas { border-radius: 2px; }
+#matrix { display: block; outline: none; }
+#matrix:focus-visible { box-shadow: 0 0 0 2px var(--g-hh); }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+  display: none; max-width: 340px; z-index: 10; }
+#tip .v { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#tip .m { color: var(--text-secondary); }
+button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--axis);
+  background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.note { color: var(--text-secondary); font-size: 12px; max-width: 980px; }
+svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <h1 id="title">CKA between every two models</h1>
+  <p class="sub" id="subtitle"></p>
+
+  <div class="controls">
+    <div class="layer-ctl">
+      <label for="layer">Layer</label>
+      <input id="layer" type="range" min="0" step="1">
+      <span class="layer-val" id="layerVal"></span>
+    </div>
+    <fieldset><legend>Order</legend>
+      <label><input type="radio" name="order" value="success" checked> by benchmark success</label>
+      <label><input type="radio" name="order" value="grouped"> reward → seed → iteration</label>
+    </fieldset>
+    <fieldset><legend>Colour range</legend>
+      <label><input type="radio" name="range" value="shared" checked> same for all layers</label>
+      <label><input type="radio" name="range" value="layer"> fitted to this layer</label>
+    </fieldset>
+    <div><label for="thr">Success threshold</label> <input id="thr" type="number" min="1" max="100" step="1" value="80"> %</div>
+  </div>
+
+  <div class="card">
+    <div class="stats" id="stats"></div>
+    <svg id="lines" width="980" height="220" role="img" aria-label="Mean CKA of the success groups by layer"></svg>
+    <div class="legend-row" id="lineLegend"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <div class="legend-row" id="rewardLegend"></div>
+      <div class="scale"><span id="scaleMin"></span><canvas id="scaleBar" width="160" height="10"></canvas><span>1.00</span>
+        <span>linear CKA</span> <button id="csv">Download this layer (CSV)</button></div>
+    </div>
+    <canvas id="matrix" tabindex="0" aria-label="CKA matrix: use the arrow keys to move between cells"></canvas>
+    <p class="note" id="note"></p>
+  </div>
+  <div id="tip" role="status"></div>
+</div>
+
+<script>
+const D = /*__DATA__*/null;
+const M = D.models.length, L = D.n_layers;
+const $ = (id) => document.getElementById(id);
+const state = { layer: L - 1, order: "success", range: "shared", thr: 0.8, cursor: null };
+const css = (name) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
+
+// ---------------------------------------------------------------- colour scale
+function rampColors() {
+  return css("--ramp").split(",").map((h) => {
+    h = h.trim().replace("#", "");
+    return [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16));
+  });
+}
+function colorAt(t, ramp) {
+  if (!Number.isFinite(t)) return "rgb(200,200,200)";  // CKA undefined (layer that does not vary over the states)
+  t = Math.min(1, Math.max(0, t)) * (ramp.length - 1);
+  const i = Math.min(ramp.length - 2, Math.floor(t)), f = t - i;
+  const c = ramp[i].map((v, k) => Math.round(v + f * (ramp[i + 1][k] - v)));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+function offDiagMin(layer) {
+  let m = 1;
+  const C = D.cka[layer];
+  for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) if (i !== j && C[i][j] < m) m = C[i][j];
+  return m;
+}
+const sharedMin = Math.floor(Math.min(...Array.from({ length: L }, (_, l) => offDiagMin(l))) * 20) / 20;
+
+// ---------------------------------------------------------------- groups by success
+function groups(thr) {
+  return D.models.map((m) => (m.success == null ? null : m.success >= thr - 1e-9 ? "hi" : "lo"));
+}
+function groupMeans(thr) {
+  const g = groups(thr), out = { hh: [], ll: [], hl: [], n: { hh: 0, ll: 0, hl: 0 } };
+  for (let l = 0; l < L; l++) {
+    const s = { hh: 0, ll: 0, hl: 0 }, n = { hh: 0, ll: 0, hl: 0 }, C = D.cka[l];
+    for (let i = 0; i < M; i++) for (let j = i + 1; j < M; j++) {
+      if (!g[i] || !g[j] || !Number.isFinite(C[i][j])) continue;
+      const k = g[i] === g[j] ? (g[i] === "hi" ? "hh" : "ll") : "hl";
+      s[k] += C[i][j]; n[k] += 1;
+    }
+    for (const k of ["hh", "ll", "hl"]) out[k].push(n[k] ? s[k] / n[k] : null);
+    out.n = n;
+  }
+  out.nhi = g.filter((x) => x === "hi").length;
+  out.nlo = g.filter((x) => x === "lo").length;
+  return out;
+}
+
+// ---------------------------------------------------------------- matrix
+const cv = $("matrix"), ctx = cv.getContext("2d");
+let geo = null;
+function order() { return state.order === "success" ? D.order_success : D.order_grouped; }
+function rewardColor(r) {
+  return css(r === "base" ? "--reward-base" : r === "distance" ? "--reward-distance" :
+             r === "semantic" ? "--reward-semantic" : "--reward-other");
+}
+function drawMatrix() {
+  const dpr = window.devicePixelRatio || 1, ord = order(), C = D.cka[state.layer];
+  ctx.font = "10px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  const lw = Math.ceil(Math.max(...D.models.map((m) => ctx.measureText(m.label).width))) + 22;
+  const avail = Math.min(900, document.querySelector(".card").clientWidth - lw - 40);
+  const cell = Math.max(5, Math.min(14, Math.floor(avail / M)));
+  const size = cell * M, W = lw + size + 8, H = lw + size + 8;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = css("--surface-1"); ctx.fillRect(0, 0, W, H);
+  const ramp = rampColors(), lo = state.range === "shared" ? sharedMin : offDiagMin(state.layer);
+  const span = Math.max(1e-6, 1 - lo), gap = cell >= 8 ? 1 : 0;
+  for (let a = 0; a < M; a++) for (let b = 0; b < M; b++) {
+    ctx.fillStyle = colorAt((C[ord[a]][ord[b]] - lo) / span, ramp);
+    ctx.fillRect(lw + b * cell, lw + a * cell, cell - gap, cell - gap);
+  }
+  // group separators (grouped order) / success threshold (success order)
+  ctx.strokeStyle = css("--surface-1"); ctx.lineWidth = 2;
+  const seps = [];
+  for (let a = 1; a < M; a++) {
+    const p = D.models[ord[a - 1]], q = D.models[ord[a]];
+    if (state.order === "grouped" ? (p.reward !== q.reward || p.seed !== q.seed) :
+        (p.success != null && q.success != null && p.success < state.thr - 1e-9 && q.success >= state.thr - 1e-9)) seps.push(a);
+  }
+  for (const a of seps) {
+    if (state.order === "success") { ctx.strokeStyle = css("--text-primary"); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5; }
+    ctx.beginPath(); ctx.moveTo(lw + a * cell - gap / 2, lw); ctx.lineTo(lw + a * cell - gap / 2, lw + size);
+    ctx.moveTo(lw, lw + a * cell - gap / 2); ctx.lineTo(lw + size, lw + a * cell - gap / 2); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // labels with a reward swatch (text stays in text ink; the swatch carries identity)
+  ctx.textBaseline = "middle";
+  for (let a = 0; a < M; a++) {
+    const m = D.models[ord[a]], y = lw + a * cell + cell / 2;
+    ctx.fillStyle = rewardColor(m.reward);
+    ctx.fillRect(lw - 12, y - 4, 8, 8);
+    ctx.fillStyle = css("--text-secondary"); ctx.textAlign = "right";
+    if (cell >= 7) ctx.fillText(m.label, lw - 16, y);
+    ctx.save(); ctx.translate(lw + a * cell + cell / 2, lw); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = rewardColor(m.reward); ctx.fillRect(4, -4, 8, 8);
+    ctx.fillStyle = css("--text-secondary"); ctx.textAlign = "left";
+    if (cell >= 7) ctx.fillText(m.label, 16, 0);
+    ctx.restore();
+  }
+  if (state.cursor) {
+    const [a, b] = state.cursor;
+    ctx.strokeStyle = css("--text-primary"); ctx.lineWidth = 1.5;
+    ctx.strokeRect(lw + b * cell - 0.5, lw + a * cell - 0.5, cell, cell);
+  }
+  geo = { lw, cell };
+  // colour legend
+  const sb = $("scaleBar"), sctx = sb.getContext("2d");
+  for (let x = 0; x < sb.width; x++) { sctx.fillStyle = colorAt(x / (sb.width - 1), ramp); sctx.fillRect(x, 0, 1, sb.height); }
+  $("scaleMin").textContent = lo.toFixed(2);
+}
+
+function showTip(a, b, clientX, clientY) {
+  const ord = order(), i = ord[a], j = ord[b], mi = D.models[i], mj = D.models[j];
+  const tip = $("tip"); tip.replaceChildren();
+  const v = document.createElement("div"); v.className = "v"; const c = D.cka[state.layer][i][j]; v.textContent = Number.isFinite(c) ? c.toFixed(3) : "undefined";
+  const l1 = document.createElement("div"); l1.textContent = mi.label;
+  const l2 = document.createElement("div"); l2.textContent = "vs " + mj.label;
+  const rel = document.createElement("div"); rel.className = "m";
+  rel.textContent = i === j ? "same model" : [
+    mi.reward === mj.reward ? "same reward" : "different reward",
+    mi.reward === "base" || mj.reward === "base" ? "" : (mi.seed === mj.seed ? "same seed" : "different seed"),
+    `layer ${state.layer}`].filter(Boolean).join(" · ");
+  tip.append(v, l1, l2, rel);
+  tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(window.innerWidth - r.width - 8, clientX + 14) + "px";
+  tip.style.top = Math.min(window.innerHeight - r.height - 8, clientY + 14) + "px";
+}
+cv.addEventListener("pointermove", (e) => {
+  if (!geo) return;
+  const rect = cv.getBoundingClientRect(), x = e.clientX - rect.left - geo.lw, y = e.clientY - rect.top - geo.lw;
+  const b = Math.floor(x / geo.cell), a = Math.floor(y / geo.cell);
+  if (a < 0 || b < 0 || a >= M || b >= M) { $("tip").style.display = "none"; if (state.cursor) { state.cursor = null; drawMatrix(); } return; }
+  if (!state.cursor || state.cursor[0] !== a || state.cursor[1] !== b) { state.cursor = [a, b]; drawMatrix(); }
+  showTip(a, b, e.clientX, e.clientY);
+});
+cv.addEventListener("pointerleave", () => { $("tip").style.display = "none"; state.cursor = null; drawMatrix(); });
+cv.addEventListener("keydown", (e) => {
+  const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const c = state.cursor || [0, 0];
+  state.cursor = [Math.min(M - 1, Math.max(0, c[0] + d[0])), Math.min(M - 1, Math.max(0, c[1] + d[1]))];
+  drawMatrix();
+  const rect = cv.getBoundingClientRect();
+  showTip(state.cursor[0], state.cursor[1], rect.left + geo.lw + (state.cursor[1] + 1) * geo.cell,
+          rect.top + geo.lw + (state.cursor[0] + 1) * geo.cell);
+});
+cv.addEventListener("blur", () => { $("tip").style.display = "none"; });
+
+// ---------------------------------------------------------------- group means: stats + line chart
+const NS = "http://www.w3.org/2000/svg";
+const SERIES = [["hh", "--g-hh", (t) => `≥${t}% vs ≥${t}%`], ["ll", "--g-ll", (t) => `<${t}% vs <${t}%`],
+                ["hl", "--g-hl", (t) => `≥${t}% vs <${t}%`]];
+let means = null;
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function drawStats() {
+  const t = Math.round(state.thr * 100), box = $("stats"); box.replaceChildren();
+  const npair = { hh: means.nhi * (means.nhi - 1) / 2, ll: means.nlo * (means.nlo - 1) / 2, hl: means.nhi * means.nlo };
+  for (const [k, c, name] of SERIES) {
+    const s = document.createElement("div"); s.className = "stat";
+    const v = document.createElement("div"); v.className = "v";
+    const val = means[k][state.layer]; v.textContent = val == null ? "–" : val.toFixed(3);
+    const kk = document.createElement("div"); kk.className = "k";
+    const sw = document.createElement("i"); sw.style.background = css(c);
+    kk.append(sw, document.createTextNode(`${name(t)} · ${npair[k]} pairs · layer ${state.layer}`));
+    s.append(v, kk); box.appendChild(s);
+  }
+  const lg = $("lineLegend"); lg.replaceChildren();
+  const info = document.createElement("span");
+  info.textContent = `${means.nhi} models ≥${t}% success, ${means.nlo} below (pairs of a model with itself excluded). ` +
+                     "Lines: mean CKA of each group of pairs at every layer; the vertical rule marks the layer shown.";
+  lg.appendChild(info);
+}
+function drawLines() {
+  const svg = $("lines"); svg.replaceChildren();
+  const W = Math.min(980, document.querySelector(".card").clientWidth - 34); svg.setAttribute("width", W);
+  const H = 220, pl = 44, pr = 150, pt = 10, pb = 28, w = W - pl - pr, h = H - pt - pb;
+  const vals = SERIES.flatMap(([k]) => means[k]).filter((v) => v != null);
+  const lo = Math.floor(Math.min(...vals) * 20) / 20, hi = 1;
+  const X = (l) => pl + (L === 1 ? 0 : (l / (L - 1)) * w), Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * h;
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + (k / 4) * (hi - lo);
+    el("line", { x1: pl, x2: pl + w, y1: Y(v), y2: Y(v), stroke: css("--grid"), "stroke-width": 1 }, svg);
+    el("text", { x: pl - 6, y: Y(v) + 4, "text-anchor": "end", fill: css("--text-secondary") }, svg).textContent = v.toFixed(2);
+  }
+  for (let l = 0; l < L; l += Math.max(1, Math.round(L / 14))) {
+    el("text", { x: X(l), y: H - 8, "text-anchor": "middle", fill: css("--text-secondary") }, svg).textContent = l;
+  }
+  el("text", { x: pl + w, y: H - 8, "text-anchor": "end", fill: css("--text-secondary") }, svg).textContent = "layer →";
+  el("line", { x1: X(state.layer), x2: X(state.layer), y1: pt, y2: pt + h, stroke: css("--axis"), "stroke-width": 1.5 }, svg);
+  const t = Math.round(state.thr * 100);
+  const ends = [];
+  for (const [k, c, name] of SERIES) {
+    const pts = means[k].map((v, l) => (v == null ? null : [X(l), Y(v)])).filter(Boolean);
+    if (!pts.length) continue;
+    el("path", { d: "M" + pts.map((p) => p.join(",")).join("L"), fill: "none", stroke: css(c), "stroke-width": 2,
+                 "stroke-linejoin": "round" }, svg);
+    const cur = means[k][state.layer];
+    if (cur != null) el("circle", { cx: X(state.layer), cy: Y(cur), r: 4, fill: css(c), stroke: css("--surface-1"), "stroke-width": 2 }, svg);
+    ends.push([pts[pts.length - 1][1], name(t), c]);
+  }
+  ends.sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < ends.length; i++) ends[i][0] = Math.max(ends[i][0], ends[i - 1][0] + 14);  // avoid label collisions
+  for (const [y, txt, c] of ends) {
+    el("line", { x1: pl + w + 6, x2: pl + w + 18, y1: y, y2: y, stroke: css(c), "stroke-width": 2 }, svg);
+    el("text", { x: pl + w + 22, y: y + 4, fill: css("--text-primary") }, svg).textContent = txt;
+  }
+  // crosshair hover: nearest layer, every series
+  const hit = el("rect", { x: pl, y: pt, width: w, height: h, fill: "transparent" }, svg);
+  hit.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(), l = Math.round(((e.clientX - r.left - pl) / w) * (L - 1));
+    if (l < 0 || l >= L) return;
+    const tip = $("tip"); tip.replaceChildren();
+    const head = document.createElement("div"); head.className = "m"; head.textContent = `layer ${l}`;
+    tip.appendChild(head);
+    for (const [k, c, name] of SERIES) {
+      const row = document.createElement("div");
+      const sw = document.createElement("span");
+      sw.style.cssText = `display:inline-block;width:12px;height:2px;margin-right:6px;vertical-align:middle;background:${css(c)}`;
+      const b = document.createElement("b"); b.textContent = means[k][l] == null ? "–" : means[k][l].toFixed(3);
+      row.append(sw, b, document.createTextNode("  " + name(t)));
+      tip.appendChild(row);
+    }
+    tip.style.display = "block";
+    tip.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + "px"; tip.style.top = e.clientY + 14 + "px";
+  });
+  hit.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
+  hit.addEventListener("click", (e) => {
+    const r = svg.getBoundingClientRect(), l = Math.round(((e.clientX - r.left - pl) / w) * (L - 1));
+    if (l >= 0 && l < L) { state.layer = l; $("layer").value = l; render(); }
+  });
+}
+
+// ---------------------------------------------------------------- wiring
+function render() {
+  $("layerVal").textContent = `${state.layer} of ${L - 1}`;
+  drawMatrix(); drawStats(); drawLines();
+}
+function init() {
+  const view = D.view ? `${D.view} view` : "";
+  $("title").textContent = `CKA between every two models${view ? " — " + view : ""}`;
+  $("subtitle").textContent = `Linear CKA of the last-prompt-token hidden states on the same ${D.n_states} probe states ` +
+    `(1 = identical up to rotation and scale). Rows and columns are the same ${M} models: base and every checkpoint of ` +
+    `every reward and training seed (${D.tags.join(", ")}). Success = greedy success on 50 unseen rooms at that checkpoint.`;
+  $("note").textContent = "Success is measured on 50 episodes (about ±6–7 points), so neighbours in the success order " +
+    "are often tied. In the success order the dashed rule marks the threshold; in the grouped order the gaps separate " +
+    "runs. Hover a cell (or focus the matrix and use the arrow keys) for its value.";
+  const rl = $("rewardLegend"); rl.replaceChildren();
+  for (const r of [...new Set(D.models.map((m) => m.reward))]) {
+    const s = document.createElement("span"), sw = document.createElement("i");
+    sw.className = "sw"; sw.style.background = rewardColor(r);
+    s.append(sw, document.createTextNode(r)); rl.appendChild(s);
+  }
+  const sl = $("layer"); sl.max = L - 1; sl.value = state.layer;
+  sl.addEventListener("input", () => { state.layer = +sl.value; render(); });
+  document.querySelectorAll("input[name=order]").forEach((r) => r.addEventListener("change", () => { state.order = r.value; render(); }));
+  document.querySelectorAll("input[name=range]").forEach((r) => r.addEventListener("change", () => { state.range = r.value; render(); }));
+  $("thr").addEventListener("change", () => {
+    const v = Math.min(100, Math.max(1, +$("thr").value || 80)); $("thr").value = v;
+    state.thr = v / 100; means = groupMeans(state.thr); render();
+  });
+  $("csv").addEventListener("click", () => {
+    const ord = order(), C = D.cka[state.layer], q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+    const lines = [["model", ...ord.map((i) => D.models[i].label)].map(q).join(",")];
+    for (const i of ord) lines.push([q(D.models[i].label), ...ord.map((j) => C[i][j].toFixed(4))].join(","));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.download = `cka_layer${state.layer}.csv`; a.click();
+  });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  window.addEventListener("resize", render);
+  means = groupMeans(state.thr);
+  render();
+}
+init();
+</script>
+</body>
+</html>

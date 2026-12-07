@@ -1,0 +1,8 @@
+{
+ "distance_s0": "results/pickupdist_1p5b_grpo/full_distance_s0/checkpoints/iter_0080",
+ "semantic_s0": "results/pickupdist_1p5b_grpo/full_semantic_s0/checkpoints/iter_0080",
+ "distance_s1": "results/pickupdist_1p5b_grpo/full_distance_s1/checkpoints/iter_0080",
+ "semantic_s1": "results/pickupdist_1p5b_grpo/full_semantic_s1/checkpoints/iter_0080",
+ "distance_s2": "results/pickupdist_1p5b_grpo/full_distance_s2/checkpoints/iter_0080",
+ "semantic_s2": "results/pickupdist_1p5b_grpo/full_semantic_s2/checkpoints/iter_0080"
+}

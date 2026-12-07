@@ -4,12 +4,14 @@ paired cluster-bootstrap tests between models. Analysis mode "reprobe" (analysis
 Reads <source>/states.jsonl and <source>/hidden/*.npy (written by a "probe" run) and writes
 <out>/results_v2.json and <out>/probes_v2_*.png. The source run is never modified. Tests compare band-averaged probe scores
 (default layers 19-28, where GRPO changed the representations most; see docs/probing.md) for:
-  every checkpoint vs base, and distance_<it> vs semantic_<it> at every iteration.
+  every checkpoint vs base, and every pair of rewards (distance_<it> vs semantic_<it>) at every iteration.
+Works for full-view and partial-view probe runs (probe_data.with_all_labels picks the concepts).
 """
 
 from __future__ import annotations
 
 import glob
+import itertools
 import json
 import os
 import time
@@ -29,11 +31,7 @@ def run(source: str, out: str, band: str = "19-28", device: str = "cuda", name: 
         raise SystemExit(f"{out_json} exists; results are never overwritten")
     t0 = time.time()
 
-    states = probe_data.load(os.path.join(source, "states.jsonl"))
-    extra = [probe_data.extra_labels(s) for s in states]
-    for s, e in zip(states, extra):
-        s.update(e)
-    concepts = {**probe_data.CONCEPTS, **probe_data.EXTRA_CONCEPTS}
+    states, concepts = probe_data.with_all_labels(probe_data.load(os.path.join(source, "states.jsonl")))
     hidden = {os.path.basename(f)[:-4]: np.load(f, mmap_mode="r") for f in sorted(glob.glob(os.path.join(source, "hidden", "*.npy")))}
     n_layers = next(iter(hidden.values())).shape[1]
     band = [layer for layer in parse_seeds(band) if layer < n_layers]
@@ -59,15 +57,16 @@ def run(source: str, out: str, band: str = "19-28", device: str = "cuda", name: 
         print(f"probed {name} ({time.time() - t0:.0f}s)", flush=True)
 
     its = sorted({int(k.split("_")[1]) for k in hidden if "_" in k})
-    pairs = [(f"{r}_{it}", "base") for r in ("distance", "semantic") for it in its] + \
-            [(f"distance_{it}", f"semantic_{it}") for it in its]
+    rewards = sorted({k.split("_")[0] for k in hidden if "_" in k}, key=lambda r: (r != "distance", r))
+    pairs = [(f"{r}_{it}", "base") for r in rewards for it in its] + \
+            [(f"{a}_{it}", f"{b}_{it}") for a, b in itertools.combinations(rewards, 2) for it in its]
     tests = {}
     for c, meta in concepts.items():
         for x, y_ in pairs:
             if x in hidden and y_ in hidden:
                 tests[f"{c}|{x}-{y_}"] = paired_bootstrap(rows[(x, c)][band], rows[(y_, c)][band], groups[c],
                                                           meta["kind"], ytest.get(c))
-    res = {"band": band, "n_states": len(states), "concepts": concepts, "probes": scores, "tests": tests,
+    res = {"band": band, "n_states": len(states), "rewards": rewards, "concepts": concepts, "probes": scores, "tests": tests,
            "seconds": time.time() - t0}
     json.dump(res, open(out_json, "w"), indent=1)
     print(f"wrote {out_json}", flush=True)
@@ -80,7 +79,7 @@ def run(source: str, out: str, band: str = "19-28", device: str = "cuda", name: 
     print(f"\nband {band[0]}-{band[-1]} differences, 95% cluster-bootstrap CI (iteration {last}):")
     for c in concepts:
         line = []
-        for x, y_ in ((f"distance_{last}", "base"), (f"semantic_{last}", "base"), (f"distance_{last}", f"semantic_{last}")):
+        for x, y_ in [p for p in pairs if p[0].endswith(f"_{last}")]:
             t = tests.get(f"{c}|{x}-{y_}")
             if t:
                 line.append(f"{x.split('_')[0][:4]}-{y_.split('_')[0][:4]} {t['diff']:+.3f} [{t['ci95'][0]:+.3f},{t['ci95'][1]:+.3f}]")

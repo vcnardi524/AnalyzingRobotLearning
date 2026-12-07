@@ -32,10 +32,10 @@ is in [probe_geometry.md](probe_geometry.md), and the 1.5B setup it builds on is
 
 These are the 1.5B runs, full view (distance vs semantic, seeds 0–2) and partial view (distance, seeds 0–2).
 - **Probing:** base + iterations 1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 80. Experiments `probing_1p5b_full` and
-  `probing_1p5b_partial`, jobs 575433–575443.
-- **Your representation controls** on the 1.5B (`representation_controls_1p5b`): jobs 575445–575471, plus the
-  perturbation jobs 574377 and 574379.
-- **Probe geometry** (`probe_geometry_1p5b`): jobs 575474 (full) and 575476 (partial), which start after the probing jobs.
+  `probing_1p5b_partial`, jobs 575907–575917.
+- **Your representation controls** on the 1.5B (`representation_controls_1p5b`): jobs 575919–575945. The
+  perturbation jobs 574377 and 574379 already finished.
+- **Probe geometry** (`probe_geometry_1p5b`): jobs 575947 (full) and 575949 (partial), which start after the probing jobs.
 - **Results:** `results/probing_1p5b_{full,partial}/`, `results/representation_controls_1p5b/` and
   `results/probe_geometry_1p5b/{full,partial}/` on pod.
 
@@ -85,6 +85,24 @@ These are the 1.5B runs, full view (distance vs semantic, seeds 0–2) and parti
    `"options": {"from": "results/probe_geometry_7b/main", "layers": "20,24,28", "concepts": "target_dir,opt_action"}`
    under a new `--tag`. Or run locally:
    `python -m analysis.probe_geometry --from <dir> --out <new dir> ...`.
+
+## Also new: the all-pairs CKA matrix (`analysis/cka_matrix.py`, mode `cka_matrix`)
+
+- **What it is:** one square matrix with rows and columns = base + every checkpoint of every reward and seed,
+  ordered by benchmark success. Cell = linear CKA between those two models, per layer, with no averaging over
+  layers.
+- **Outputs:**
+  - `cka_matrix.html`, a self-contained page with a layer slider;
+  - per layer, the mean CKA among models with at least 80% success, among models below 80%, and between the
+    two groups (`groups_thr80.json`);
+  - static PNGs.
+- **To run it on the 7B:** use the same `root` / `tags` / `iterations` options as probe_geometry, in an
+  experiment like `experiments/cka_matrix_1p5b.json` (CPU, 64G).
+  - It reads each probe run's `results.json` (`runs`: reward -> GRPO run dir) and that run's
+    `metrics.jsonl` eval success, so the training dirs must exist where `results.json` says.
+  - 7B hidden states are larger (hidden size 3584 vs 1536), so give it more memory if you include many
+    checkpoints.
+- Victor's 1.5B jobs: 575951 (full) and 575953 (partial).
 
 ## What to look at first
 

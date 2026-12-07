@@ -8,6 +8,7 @@ training rollouts.
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 
 from evaluation.metrics import compute_metrics
 from evaluation.run_episode import EpisodeConfig, run_groups
@@ -43,7 +44,8 @@ class LoRAVLLMPolicy(VLLMPolicy):
 def episode_config(env: EnvConfig, reasoning: bool) -> EpisodeConfig:
     return EpisodeConfig(max_steps=env.max_steps, history_len=env.history_len, max_retries=env.max_retries,
                          allowed_actions=tuple(env.allowed_actions), reasoning=reasoning,
-                         obs_format=env.obs_format, history_format=env.history_format)
+                         obs_format=env.obs_format, history_format=env.history_format,
+                         answer_example=env.answer_example)
 
 
 def env_factory(env: EnvConfig, grpo: GRPOConfig):
@@ -69,9 +71,16 @@ def collect(policy, env: EnvConfig, grpo: GRPOConfig, iteration: int, seed: int)
     return run_groups(env_factory(env, grpo), policy, groups, grpo.k, episode_config(env, grpo.reasoning))
 
 
-def evaluate(policy, env: EnvConfig, grpo: GRPOConfig, iteration: int) -> tuple[list[dict], dict]:
-    """Greedy, K=1, on eval_seeds (the baseline protocol). Iteration 0 = the pretrained model."""
+def level_env(env: EnvConfig, env_id: str, max_steps: int | None) -> EnvConfig:
+    """``env`` with another level (curriculum stages, eval levels); max_steps None keeps env.max_steps."""
+    return replace(env, id=env_id, max_steps=max_steps if max_steps is not None else env.max_steps)
+
+
+def evaluate(policy, env: EnvConfig, grpo: GRPOConfig, iteration: int, tag: str = "") -> tuple[list[dict], dict]:
+    """Greedy, K=1, on eval_seeds (the baseline protocol). Iteration 0 = the pretrained model.
+    tag (e.g. the level name) goes into the group ids, so evals of different levels never share one."""
     policy.gen = GenConfig(temperature=0.0, reasoning=grpo.reasoning)
-    groups = [(s, f"eval_it{iteration}_seed{s}", 0) for s in parse_seeds(grpo.eval_seeds)]
+    prefix = f"eval_{tag}_it{iteration}" if tag else f"eval_it{iteration}"
+    groups = [(s, f"{prefix}_seed{s}", 0) for s in parse_seeds(grpo.eval_seeds)]
     trajs = run_groups(env_factory(env, grpo), policy, groups, 1, episode_config(env, grpo.reasoning))
     return trajs, compute_metrics(trajs)

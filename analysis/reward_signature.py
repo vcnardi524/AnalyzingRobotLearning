@@ -72,18 +72,25 @@ def pca_reduce(mats: dict, k: int) -> dict:
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--tags", default="auto")
+    p.add_argument("--root", default="results/probing", help="directory holding the probing dirs")
+    p.add_argument("--rewards", default="distance,semantic",
+                   help="label reward: exactly two (first = +1); label stage: any (one is allowed)")
     p.add_argument("--layers", default="13,19,24,28")
     p.add_argument("--pcs", type=int, default=256, help="PCA dims (pooled over runs) before the classifier")
     p.add_argument("--alpha", type=float, default=100.0)
     p.add_argument("--iteration", default="32", help="checkpoint compared for EVERY run (32 exists in all runs and is "
                                                      "past the plateau); 'max' = each probing dir's last iteration")
+    p.add_argument("--early", type=int, default=4, help="label stage: the early checkpoint")
     p.add_argument("--label", default="reward", choices=["reward", "stage"],
                    help="reward: distance vs semantic (the question). stage: iteration 4 vs --iteration of the same runs "
                         "(positive control: a difference that SHOULD transfer across seeds)")
     p.add_argument("--out", default="results/probing/reward_signature")
     a = p.parse_args(argv)
     t0 = time.time()
-    root = "results/probing"
+    root = a.root
+    rewards = a.rewards.split(",")
+    if a.label == "reward" and len(rewards) != 2:
+        raise SystemExit("--label reward needs exactly two --rewards")
     tags = (["initial"] + sorted(os.path.basename(d) for d in glob.glob(f"{root}/seed[0-9]*")) if a.tags == "auto"
             else a.tags.split(","))
     tags = [t for t in tags if os.path.exists(f"{root}/{t}/results.json")]
@@ -95,13 +102,13 @@ def main(argv=None):
         if it not in its:
             raise SystemExit(f"{t} has no iteration {it} (has {its})")
         if a.label == "reward":
-            for reward, lab in (("distance", 1), ("semantic", -1)):
+            for reward, lab in ((rewards[0], 1), (rewards[1], -1)):
                 name = f"{reward}_s{k}"
                 runs[name] = np.load(f"{root}/{t}/hidden/{reward}_{it}.npy", mmap_mode="r")
                 labels[name], seeds[name] = lab, k
         else:  # positive control: late vs early checkpoint of the same runs
-            for reward in ("distance", "semantic"):
-                for stage_it, lab in ((it, 1), (4, -1)):
+            for reward in rewards:
+                for stage_it, lab in ((it, 1), (a.early, -1)):
                     name = f"{reward}_s{k}_it{stage_it}"
                     runs[name] = np.load(f"{root}/{t}/hidden/{reward}_{stage_it}.npy", mmap_mode="r")
                     labels[name], seeds[name] = lab, k
