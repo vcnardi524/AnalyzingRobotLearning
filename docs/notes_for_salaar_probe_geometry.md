@@ -32,10 +32,10 @@ is in [probe_geometry.md](probe_geometry.md), and the 1.5B setup it builds on is
 
 These are the 1.5B runs, full view (distance vs semantic, seeds 0–2) and partial view (distance, seeds 0–2).
 - **Probing:** base + iterations 1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 80. Experiments `probing_1p5b_full` and
-  `probing_1p5b_partial`, jobs 575433–575443.
+  `probing_1p5b_partial`, jobs 575907–575917.
 - **Your representation controls** on the 1.5B (`representation_controls_1p5b`): jobs 575445–575471, plus the
   perturbation jobs 574377 and 574379.
-- **Probe geometry** (`probe_geometry_1p5b`): jobs 575474 (full) and 575476 (partial), which start after the probing jobs.
+- **Probe geometry** (`probe_geometry_1p5b`): jobs 575947 (full) and 575949 (partial), which start after the probing jobs.
 - **Results:** `results/probing_1p5b_{full,partial}/`, `results/representation_controls_1p5b/` and
   `results/probe_geometry_1p5b/{full,partial}/` on pod.
 
@@ -102,7 +102,7 @@ These are the 1.5B runs, full view (distance vs semantic, seeds 0–2) and parti
     `metrics.jsonl` eval success, so the training dirs must exist where `results.json` says.
   - 7B hidden states are larger (hidden size 3584 vs 1536), so give it more memory if you include many
     checkpoints.
-- Victor's 1.5B jobs: 575838 (full) and 575840 (partial).
+- Victor's 1.5B jobs: 575951 (full) and 575953 (partial).
 
 ## What to look at first
 
