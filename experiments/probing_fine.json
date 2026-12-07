@@ -1,0 +1,69 @@
+{
+  "description": "Hidden states of the 10 full-view 7B runs at iterations 1, 2, 8, 16, 24 (2,445 probe states), for probe geometry over training",
+  "notes": "Same states as results/probing. Iterations 4, 12, 32 are linked in from results/probing/<tag> afterwards (analysis/full/geometry_inputs.py). 32 is the last iteration every run reached.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "extract"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "gpus": 1,
+    "gpu_type": "h200-1g.35gb",
+    "cpus": 8,
+    "mem": null,
+    "time": "2:00:00"
+  },
+  "runs": [
+    {
+      "name": "initial",
+      "analysis": {
+        "mode": "extract",
+        "options": {
+          "manifest": "experiments/manifests/fine_initial.json"
+        }
+      }
+    },
+    {
+      "name": "seed1",
+      "analysis": {
+        "mode": "extract",
+        "options": {
+          "manifest": "experiments/manifests/fine_seed1.json"
+        }
+      }
+    },
+    {
+      "name": "seed2",
+      "analysis": {
+        "mode": "extract",
+        "options": {
+          "manifest": "experiments/manifests/fine_seed2.json"
+        }
+      }
+    },
+    {
+      "name": "seed3",
+      "analysis": {
+        "mode": "extract",
+        "options": {
+          "manifest": "experiments/manifests/fine_seed3.json"
+        }
+      }
+    },
+    {
+      "name": "seed4",
+      "analysis": {
+        "mode": "extract",
+        "options": {
+          "manifest": "experiments/manifests/fine_seed4.json"
+        }
+      }
+    }
+  ]
+}

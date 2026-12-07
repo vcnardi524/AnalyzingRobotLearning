@@ -148,6 +148,28 @@ the untrained model already uses. Across all 10 full-view runs, the top-16 direc
 the activation changes they cause have cosine 0.41 (full view) and 0.48 (partial view).
 \todo{Interpret: different weights, similar representations.}
 
+\subsection{RL keeps the information but moves the directions that read it (exploratory)}
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{paper_probe_rotation.png}
+\caption{Linear probes at layer 24 of the full-view models, tested on held-out rooms (accuracy averaged over pairs of classes). Solid: a
+probe refitted on each trained model. Dashed: the untrained model's probe, applied unchanged. Lines are means over 10 runs and bands
+are $\pm1$ standard deviation.}
+\label{fig:rotation}
+\end{figure}
+For each concept we fit ridge probes on the untrained model and on every checkpoint, standardizing each model's states separately. Refitted
+probes stay about as accurate as before RL (Figure~\ref{fig:rotation}). The untrained model's probes get steadily worse on the trained models: for
+the agent's facing direction, accuracy falls from 0.997 to 0.73 by iteration 32, where guessing the commoner class gives 0.51.
+
+A probe also moves when it is refitted on different rooms. We estimate this by refitting on two disjoint halves of the rooms. After
+correcting for it, the cosine between the untrained and trained probe directions is 0.35--0.62 (1 = unchanged), leaving out target color, whose probe
+barely works.
+
+In the full view we detect no reward effect on this geometry. At layers 24 and 28, none of 99 comparisons per layer (drift, overlap between
+concepts, angles within a concept) is significant after max-statistic correction within each family. In the partial view, the directions for ``distance to
+the target'' and ``a target is closer than a wrong object'' overlap more after distance training (0.07 vs 0.03, two-sided $p=0.008$), but not after
+correction ($p=0.40$).
+\todo{Interpret. These probe directions lie almost entirely outside the top principal components, so this does not contradict the previous subsection.}
+
 \subsection{What the representation knows, and what the policy uses}
 \begin{figure}[h]\centering
 \includegraphics[width=\linewidth]{paper_know_vs_do.png}
@@ -241,7 +263,7 @@ the rooms, and none solves 12\%. Their LoRA weight updates are nonetheless nearl
 \section{Limitations}
 \begin{itemize}
   \item The views differ in more than observability (Table~\ref{tab:settings}), so we cannot attribute differences between them to it.
-  \item The obstacle and hint analyses were chosen after we had seen the models' games, so they are exploratory too.
+  \item The obstacle, hint and probe-direction analyses were chosen after we had seen the models' games, so they are exploratory too.
   \item Only 16 solvable held-out rooms have a blocked route.
   \item Finding no reward effect does not prove there is none. Our intervals for success rule out differences above about 6 points.
   \item One task, one base model, LoRA only, one token position, 5 seeds per condition.

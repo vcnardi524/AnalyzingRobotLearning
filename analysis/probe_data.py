@@ -175,6 +175,13 @@ def extra_labels(state: dict) -> dict:
     env.reset(state["seed"])
     x, y, d = state["agent"]
     _place(env, x, y, d)
+    out = extra_labels_env(env)
+    env.close()
+    return out
+
+
+def extra_labels_env(env: ShapedEnv) -> dict:
+    """EXTRA_CONCEPTS labels of the env's current state (agent already in place)."""
     u, desc = env.u, env.u.instrs.desc
     objs = {(i, j): o for i in range(u.width) for j in range(u.height)
             if (o := u.grid.get(i, j)) is not None and o.can_pickup()}
@@ -183,10 +190,22 @@ def extra_labels(state: dict) -> dict:
     dt, dw = bfs_ready(env, targets), bfs_ready(env, wrong)
     closer = None if dt is None or dw is None or dt == dw else ("target" if dt < dw else "wrong_object")
     nearest = min(targets, key=lambda p: (bfs_ready(env, {p}) if bfs_ready(env, {p}) is not None else 99, p))
-    env.close()
     return {"target_closer": closer,
             "target_type": objs[nearest].type if desc.type is None else None,
             "target_color": objs[nearest].color if desc.color is None else None}
+
+
+def with_all_labels(states: list[dict]) -> tuple[list[dict], dict]:
+    """(states with every label, every concept); the EXTRA_CONCEPTS labels are recomputed here. Full view only:
+    the partial-view probe states (analysis/probe_data_partial.py) live on branch victor."""
+    if states and states[0].get("view") == "partial":
+        raise NotImplementedError("partial-view probe states need analysis/probe_data_partial.py from branch victor")
+    for s in states:
+        s.update(extra_labels(s))
+    concepts = {**CONCEPTS, **EXTRA_CONCEPTS}
+    if states and "target_visible" in states[0]:  # partial-view runbook states (analysis/full/geometry_inputs.py)
+        concepts["target_visible"] = {"kind": "classification", "group": "spatial", "classes": ["visible", "hidden"]}
+    return states, concepts
 
 
 def save(states: list[dict], path: str) -> None:

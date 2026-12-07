@@ -1,0 +1,12 @@
+{
+ "distance_1": "results/grpo/pickupdist_7b_distance_seed2/checkpoints/iter_0001",
+ "distance_2": "results/grpo/pickupdist_7b_distance_seed2/checkpoints/iter_0002",
+ "distance_8": "results/grpo/pickupdist_7b_distance_seed2/checkpoints/iter_0008",
+ "distance_16": "results/grpo/pickupdist_7b_distance_seed2/checkpoints/iter_0016",
+ "distance_24": "results/grpo/pickupdist_7b_distance_seed2/checkpoints/iter_0024",
+ "semantic_1": "results/grpo/pickupdist_7b_semantic_seed2/checkpoints/iter_0001",
+ "semantic_2": "results/grpo/pickupdist_7b_semantic_seed2/checkpoints/iter_0002",
+ "semantic_8": "results/grpo/pickupdist_7b_semantic_seed2/checkpoints/iter_0008",
+ "semantic_16": "results/grpo/pickupdist_7b_semantic_seed2/checkpoints/iter_0016",
+ "semantic_24": "results/grpo/pickupdist_7b_semantic_seed2/checkpoints/iter_0024"
+}

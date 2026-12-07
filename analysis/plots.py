@@ -11,6 +11,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 COLORS = {"base": "#7f7f7f", "distance": "#1f77b4", "semantic": "#d62728"}
+_OTHER = ("#2ca02c", "#ff7f0e", "#8c564b", "#e377c2")
+
+
+def color(name: str) -> str:
+    """One colour per reward (also for rewards other than distance / semantic)."""
+    return COLORS.get(name, _OTHER[sum(map(ord, name)) % len(_OTHER)])
 
 
 def _layers(res):

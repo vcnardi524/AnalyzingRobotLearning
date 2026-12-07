@@ -1,10 +1,11 @@
 # AnalyzingRobotLearning
 Analyzing how RL used to train agentic models changes the model's representation space. Class Project for CS291K-UCSB
 
-## Current state (2026-12-06)
+## Current state (2026-12-07)
 
 **In short:** in the full view, we can't find the reward inside the trained models. RL mostly re-weights directions the untrained
-model already uses, and the models can represent an obstacle without acting on it. The report template is
+model already uses. What we could read from the model before RL is still readable after it, but along different directions. The models can also
+represent an obstacle without acting on it. The report template is
 [report/main.tex](report/main.tex).
 
 **The question:** does the *kind of reward* used in RL change what an LLM agent represents internally?
@@ -116,19 +117,34 @@ model's top 8 of 3,584 directions.
 
 ![same rooms fail](results/figures/paper_same_rooms.png)
 
+**12. RL keeps the information but moves the directions that read it (exploratory).** This is Victor's probe-geometry analysis
+([docs/probe_geometry.md](docs/probe_geometry.md)) on the 7B runs, plus significance tests.
+- **Still there:** probes refitted on the trained models work about as well as on the untrained one. At layer 24, "which way does the
+  agent face?" stays at 99% (pairwise accuracy).
+- **Moved:** the untrained model's own probe for it, applied unchanged, falls from 99.7% to 73% by iteration 32 (guessing: 51%).
+- **More than probe noise:** after correcting for how much a probe moves when refitted on other rooms, the cosine to the original direction
+  is 0.35–0.62 at layer 24 (full view; 1 = unchanged; target color left out because its probe barely works).
+- **No detectable reward effect in the full view:** none of 99 drift, overlap and angle comparisons per layer survives correction for
+  multiple tests, and same-reward runs don't move to more similar directions than cross-reward runs.
+- **Partial view, a hint only:** "distance to the target" and "is a target closer than a wrong object?" overlap more after distance
+  training (0.07 vs 0.03, p = 0.008), but not after correction (p = 0.40).
+- **PCA pictures mislead here:** the top 3 components hold under 5% of each probe direction on average.
+
+![probe rotation](results/figures/paper_probe_rotation.png)
+
 Details: [docs/representation_analysis.md](docs/representation_analysis.md).
 
 **Caveats:**
 - One task, one base model, LoRA only, one token position, 5 seeds per condition.
 - Finding no reward effect doesn't prove there is none. For success, the 95% intervals rule out differences above about 6 points.
-- Findings 8–10 were chosen after looking at the models, and their p-values are not corrected for multiple tests.
+- Findings 8–10 and 12 are exploratory: chosen after looking at the models. Only finding 12 reports p-values corrected for multiple tests.
 
 **Next steps:**
 - rerun the full view with the partial-view settings, so only observability differs;
 - confirm the "target in view?" direction on new seeds;
 - train with more blocked rooms, and without the hints.
 
-Figures: `python -m analysis.readme_figures` and `python -m analysis.full.paper_figures` (→ `results/figures/`). Experiments: `./run.sh <name>` with `experiments/pickupdist_7b_{grpo,grpo_seeds,grpo_strong,noise_floor,branching_warmup,branching}.json` (training) and `experiments/{probing,probing_v2,representation_controls}.json` (analyses).
+Figures: `python -m analysis.readme_figures` and `python -m analysis.full.paper_figures` (→ `results/figures/`). Experiments: `./run.sh <name>` with `experiments/pickupdist_7b_{grpo,grpo_seeds,grpo_strong,noise_floor,branching_warmup,branching}.json` (training) and `experiments/{probing,probing_v2,probing_fine,representation_controls,probe_geometry_7b,probe_geometry_7b_fine}.json` (analyses).
 
 ## Baseline: a pretrained LLM acting in MiniGrid
 
@@ -156,6 +172,7 @@ results/figures/                      README figures (python -m analysis.readme_
 tests/                                CPU-only tests (no model needed)
 docs/pickupdist_grpo.md               GRPO work: implementation, all code changes, how to run on styx, results
 docs/probing.md                       probing method and results
+docs/probe_geometry.md                how probe directions move over training (method; 7B results in docs/representation_analysis.md)
 experiments/representation_controls.json  the reward-vs-seed analyses (update subspace, perturbation, classifier, compare, report)
 analysis/compare.py, analysis/report.py   factorial reward-vs-seed comparison and the auto-generated REPORT.md
 ```

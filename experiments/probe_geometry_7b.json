@@ -1,0 +1,48 @@
+{
+  "description": "Probe geometry of the 7B full-view GRPO runs: probe axes in each checkpoint's own PCA space, and how their angles change over training, across rewards and seeds",
+  "notes": "Victor's analysis (analysis/probe_geometry.py, docs/probe_geometry.md, docs/notes_for_salaar_probe_geometry.md) on the saved 7B hidden states in results/probing/ (2,445 states, base + iterations 4/12/32, the checkpoints every seed has). main = 5 seeds, distance coef 0.5 vs semantic coef 1.0; strong = 3 seeds with 4x shaping. Same numbers as on CPU, but run on a small GPU slice (--device cuda) because the 3584-dim probe fits are slow on 8 CPUs.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "probe_geometry"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "mem": null,
+    "gpus": 1,
+    "gpu_type": "h200-1g.35gb",
+    "cpus": 8,
+    "time": "12:00:00"
+  },
+  "runs": [
+    {
+      "name": "main",
+      "analysis": {
+        "mode": "probe_geometry",
+        "options": {
+          "root": "results/probing",
+          "tags": "initial,seed1,seed2,seed3,seed4",
+          "iterations": "4,12,32",
+          "device": "cuda"
+        }
+      }
+    },
+    {
+      "name": "strong",
+      "analysis": {
+        "mode": "probe_geometry",
+        "options": {
+          "root": "results/probing",
+          "tags": "strong_seed0,strong_seed1,strong_seed2",
+          "iterations": "4,12,32",
+          "device": "cuda"
+        }
+      }
+    }
+  ]
+}
