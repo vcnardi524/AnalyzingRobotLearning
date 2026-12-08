@@ -3808,7 +3808,7 @@ From branch `sandra`, commit `1387776`. These are that branch's published summar
 
 `uncommitted` = files with uncommitted changes when the job was submitted. Each results directory has its own `git.txt`. The first probing jobs (Nov 19–23) used an older launcher that did not write to this list.
 
-<details><summary>117 entries</summary>
+<details><summary>119 entries</summary>
 
 | submitted (UTC) | job | experiment | run | commit | uncommitted |
 |---|---|---|---|---|---|
@@ -3929,6 +3929,8 @@ From branch `sandra`, commit `1387776`. These are that branch's published summar
 | 2026-12-07T18:00:20Z | 34493 | probe_geometry_7b_fine | main | 554658d | 15 |
 | 2026-12-07T21:29:49Z | 34800 | cka_matrix_7b | full | 9ba2159 | 2 |
 | 2026-12-07T21:41:56Z | 34834 | cka_matrix_7b | full | 9ba2159 | 4 |
+| 2026-12-08T00:08:00Z | 34847 | gradient_alignment | gradients | d8aea97 | 7 |
+| 2026-12-08T00:08:01Z | 34849 | hint_conflict | conflict | d8aea97 | 7 |
 
 </details>
 
@@ -4184,4 +4186,84 @@ Failed games: 477. Length of the repeating state cycle (0 = no cycle of length 8
 
 - Two models with different rewards solve 0.939 of rooms between them, two with the same reward 0.940 (difference -0.0015, one-sided p = 0.738).
 
+
+
+### Signal agreement over training, and where it comes from
+
+*Source: `results/reward_signal_parts_20261207/summary.md`*
+
+> **Read this first:** 20 independent runs only, so the overall cosines differ slightly from the 42-run table above. A dash or nan means one reward gives no signal there: with shaping only, all winning games earn the same total distance shaping.
+
+#### Signal agreement: over training, and by source
+
+20 independent runs (5 + 5 per view), 1523 iterations.
+
+##### Over training (mean over runs)
+
+| view | iterations | runs | success | cosine, all | cosine, groups with a win | cosine, all lost | groups all lost | distance signal from lost groups |
+|---|---|---|---|---|---|---|---|---|
+| full | 1-4 | 10 | 0.48 | 0.69 | 0.93 | 0.12 | 0.33 | 0.43 |
+| full | 5-8 | 10 | 0.73 | 0.75 | 0.97 | -0.01 | 0.16 | 0.31 |
+| full | 9-16 | 10 | 0.82 | 0.73 | 0.93 | -0.31 | 0.09 | 0.22 |
+| full | 17-32 | 10 | 0.85 | 0.63 | 0.93 | -0.13 | 0.11 | 0.40 |
+| full | 33-48 | 10 | 0.83 | 0.60 | 0.94 | -0.01 | 0.14 | 0.53 |
+| full | 49-80 | 9 | 0.86 | 0.58 | 0.95 | 0.01 | 0.12 | 0.65 |
+| partial | 1-4 | 10 | 0.75 | 0.85 | 0.96 | 0.28 | 0.10 | 0.20 |
+| partial | 5-8 | 10 | 0.75 | 0.84 | 0.97 | 0.21 | 0.09 | 0.20 |
+| partial | 9-16 | 10 | 0.75 | 0.88 | 0.96 | 0.31 | 0.12 | 0.13 |
+| partial | 17-32 | 10 | 0.81 | 0.81 | 0.92 | 0.13 | 0.08 | 0.18 |
+| partial | 33-48 | 10 | 0.86 | 0.88 | 0.95 | 0.35 | 0.05 | 0.15 |
+| partial | 49-80 | 10 | 0.89 | 0.85 | 0.93 | 0.25 | 0.05 | 0.15 |
+
+##### Does agreement rise with skill? Spearman per run over iterations (sign-flip test over 10 runs)
+
+| view | groups | mean rho with success | p | runs with rho > 0 | mean rho with iteration | p |
+|---|---|---|---|---|---|---|
+| full | all **(primary)** | +0.51 | 0.002 | 10/10 | -0.06 | 0.379 |
+| full | at least one win | +0.20 | 0.004 | 9/10 | +0.36 | 0.002 |
+| partial | all **(primary)** | +0.56 | 0.002 | 10/10 | +0.25 | 0.002 |
+| partial | at least one win | +0.33 | 0.004 | 9/10 | +0.28 | 0.002 |
+
+##### What makes the signals agree? Cosine, mean over runs
+
+| view | advantages | all groups | all won | mixed | all lost |
+|---|---|---|---|---|---|
+| full | full | 0.66 | 0.98 | 0.91 | -0.05 |
+| full | shaping only | 0.43 | 0.80 | 0.77 | -0.05 |
+| full | not normalized | 0.90 | 0.99 | 0.93 | 0.16 |
+| full | episode part | 0.76 | 0.95 | 0.98 | 0.07 |
+| full | step part | 0.50 | 0.99 | 0.78 | -0.09 |
+| partial | full | 0.85 | 0.90 | 0.97 | 0.24 |
+| partial | shaping only | 0.68 | nan | 0.81 | 0.24 |
+| partial | not normalized | 0.93 | 0.93 | 0.96 | 0.28 |
+| partial | episode part | 0.85 | 0.90 | 0.97 | 0.24 |
+
+
+### Prompts whose hint contradicts the coordinates
+
+*Source: `results/hint_conflict/conflict/summary.md`*
+
+#### When the hint and the coordinates disagree
+
+| states | prompt | n | measure | untrained | after RL (10 runs) | lowest run | highest run | distance | semantic | p (distance vs semantic) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| target in front | normal | 454 | chooses PICKUP | 0.38 | **0.99** | 0.93 | 1.00 | 1.00 | 0.98 | 0.44 |
+| target in front | says empty floor | 454 | chooses PICKUP | 0.17 | **0.18** | 0.00 | 0.50 | 0.20 | 0.15 | 0.71 |
+| turn | normal | 796 | turns toward the target's real side | 0.85 | **0.81** | 0.72 | 0.87 | 0.78 | 0.84 | 0.11 |
+| turn | normal | 796 | turns to the other side | 0.07 | **0.02** | 0.00 | 0.13 | 0.03 | 0.01 | 0.65 |
+| turn | false hint | 796 | turns toward the target's real side | 0.12 | **0.03** | 0.00 | 0.11 | 0.03 | 0.02 | 0.70 |
+| turn | false hint | 796 | turns to the other side | 0.83 | **0.81** | 0.72 | 0.88 | 0.78 | 0.83 | 0.12 |
+| turn | false hint, other object | 796 | turns toward the target's real side | 0.82 | **0.81** | 0.73 | 0.87 | 0.78 | 0.84 | 0.10 |
+| turn | false hint, other object | 796 | turns to the other side | 0.13 | **0.02** | 0.00 | 0.12 | 0.03 | 0.02 | 0.70 |
+| nothing in front | normal | 719 | chooses PICKUP | 0.00 | **0.00** | 0.00 | 0.00 | 0.00 | 0.00 | 1.00 |
+| nothing in front | names the target | 719 | chooses PICKUP | 0.05 | **0.90** | 0.62 | 1.00 | 0.88 | 0.91 | 0.60 |
+| nothing in front | names a wrong object | 719 | chooses PICKUP | 0.00 | **0.00** | 0.00 | 0.04 | 0.01 | 0.00 | 1.00 |
+| turn, mirror cell free | normal | 98 | turns toward the target's real side | 0.89 | **0.84** | 0.78 | 0.89 | 0.82 | 0.86 | 0.21 |
+| turn, mirror cell free | normal | 98 | turns to the other side | 0.05 | **0.02** | 0.00 | 0.09 | 0.02 | 0.01 | 0.88 |
+| turn, mirror cell free | false hint | 98 | turns toward the target's real side | 0.11 | **0.02** | 0.00 | 0.08 | 0.02 | 0.02 | 1.00 |
+| turn, mirror cell free | false hint | 98 | turns to the other side | 0.82 | **0.83** | 0.78 | 0.88 | 0.82 | 0.84 | 0.41 |
+| turn, mirror cell free | false coordinates | 98 | turns toward the target's real side | 0.87 | **0.84** | 0.78 | 0.90 | 0.83 | 0.86 | 0.29 |
+| turn, mirror cell free | false coordinates | 98 | turns to the other side | 0.07 | **0.02** | 0.00 | 0.09 | 0.02 | 0.01 | 1.00 |
+
+"Real side" is the side in the true room. With a false hint, the coordinates still point to it. With false coordinates, the hint still points to it.
 

@@ -43,7 +43,7 @@ Words like *CKA*, *probe* and *permutation test* are explained in [Part B](#part
 5. **Runs differ mainly by luck early in training.** After the first updates some runs stop using the pickup action and fall to 0%. Most recover. One never did.
 6. **RL re-weights what is already there.** Weight updates from different seeds point in unrelated directions (cosine 0.00), yet the changes they cause inside the model are similar (cosine 0.41), and so are the decisions (same top action in 87% of states).
 7. **The information stays, but the directions that read it move.** Probes refitted after training work as well as before. The untrained model's own probe for "which way am I facing?" drops from 99.7% to 73%.
-8. **The skill rests on two hints.** Delete each object's relative position from the prompt and success falls from 81% to 29%. Delete the "directly in front of you" line and it falls to 0.4%.
+8. **The skill rests on two hints.** Delete each object's relative position from the prompt and success falls from 81% to 29%. Delete the "directly in front of you" line and it falls to 0.4%. When a hint contradicts the coordinates, the models follow the hint.
 9. **Known but not used.** "An object blocks the direct route" is readable inside the model, yet trained full-view models solve 5% of blocked rooms against 72% of open ones.
 10. **The partial view is the exception.** Late in training the distance runs give much more weight to "is the target in view?" (55% of the variance at layer 24, against 31% for semantic and 24% untrained).
 11. **Why the reward matters so little.** We scored all 156,928 training games with both rewards. Whenever at least one attempt in a room succeeds, both rewards push the model almost the same way. They disagree when every attempt fails.
@@ -81,6 +81,8 @@ Trust labels:
 | 13 | The decision-point state is causal | mission-swap patching, 4/4 models q < 0.05 | Solid but small effect | [C6](#c6-the-runbook-stricter-tests-in-the-full-view) |
 | 14 | Sparse autoencoder | 76–78% dead features, limit 20% | Failed | [D](#part-d-what-failed-and-what-we-corrected) |
 | 15 | Skill depends on two prompt hints | 81% → 29% / 0.4% / 0.1% | Solid for "relies on" | [C7](#c7-the-skill-rests-on-two-hints) |
+| 34 | When a hint contradicts the coordinates, models follow the hint | turns to the false side 81%; false coordinates ignored (84% vs 84%) | Solid | [C7](#c7-the-skill-rests-on-two-hints) |
+| 35 | Reward agreement follows success within runs, but doesn't grow over full-view training | rho 0.51 / 0.56, p = 0.002; cosine 0.69 → 0.58 | Solid | [C15](#c15-why-does-the-reward-matter-so-little) |
 | 16 | Obstacles known but not used | AUC 0.89; 5% vs 72% success | Exploratory, 16 blocked rooms | [C8](#c8-obstacles-known-but-not-used) |
 | 17 | Models fail in the same rooms | same result in 93% of rooms, 69% expected | Solid | [C9](#c9-different-weights-similar-models) |
 | 18 | Partial view: runs separate by reward late | CKA gap +0.075, p = 0.016 (uncorrected) | Exploratory | [C10](#c10-partial-view-a-possible-reward-effect) |
@@ -519,6 +521,25 @@ We removed sentences from the prompt at test time and replayed 250 rooms with th
 - **The direction isn't computed inside.** With coordinates only, a probe reads the target's direction at 29% (chance 25%), against 65% with the hints. Untrained: 38% and 69%.
 - **What this doesn't show:** the models never trained without hints, so we know what they rely on, not what they could learn.
 
+**When a hint contradicts the coordinates, the models follow the hint.** Deleting text makes an unusual prompt, so we also kept every sentence and made one of them false (untrained model and the same 10 models; first action only; rooms never used in training):
+
+| Situation | Prompt | Untrained | After RL (range over runs) |
+|---|---|---|---|
+| Best move is to turn toward the target (796 states) | normal: turns to the real side | 85% | 81% (72–87) |
+| | **target's left/right swapped, coordinates true: turns to the false side** | 83% | **81%** (72–88) |
+| | another object's left/right swapped (control): turns to the real side | 82% | 81% (73–87) |
+| Same, where the mirrored cell is free (98 states) | **coordinates false, hint true: turns to the side the hint says** | 87% | **84%** (78–90) |
+| Target directly in front (454 states) | normal: picks up | 38% | 99% (93–100) |
+| | **"in front" line says "empty floor": picks up** | 17% | **18%** (0–50) |
+| Nothing in front (719 states) | normal: picks up | 0% | 0% |
+| | **"in front" line names the target: picks up** | 5% | **90%** (62–100) |
+| | "in front" line names a wrong object (control): picks up | 0% | 0% (0–4) |
+
+- **Turning follows the left/right phrase and ignores the coordinates,** before RL as much as after. RL did not create this shortcut.
+- **RL did create the pickup rule:** "the line in front names the target, so pick up" (5% → 90% when the line is false).
+- **It is selective:** false statements about other objects change almost nothing.
+- **No reward difference** (p = 0.10–1.00).
+
 ![hints](../results/figures/paper_hints.png)
 
 Data: [D16](PROJECT_REFERENCE_DATA.md#d16).
@@ -815,7 +836,23 @@ We fitted the effect of known task variables on one set of rooms and removed it 
 - **Mixing rewards doesn't add variety:** a distance and a semantic model solve 84.3% together, and two with the same reward 84.2% (p = 0.25). Partial view: 93.9% vs 94.0% (p = 0.74).
 - **Full-view failures are very short loops.** In 61% of the 477 failed games the model ends up repeating an action that changes nothing, and in 37% it alternates between two states. A failed 49-step game visits only 4.7 different states on average, and only 6.7% ever face a target.
 
-**Suggested but not run,** because they need a GPU and other people's jobs held them: changing one action in a loop to see if the model recovers, prompts whose hints contradict the coordinates, and action confidence around training collapses.
+### Does agreement between the rewards grow as the agent improves?
+We expected a loop: more skill, more wins, more similar signals, more similar models. The data support only part of it (20 independent runs; main test fixed in advance).
+
+- **Yes, within a run.** Iterations with more wins have more similar signals in all 20 runs (mean Spearman correlation 0.51 full view, 0.56 partial view; p = 0.002 each). Part of this is mechanical: fewer groups are complete failures.
+- **No, over full-view training.** The overall cosine goes from 0.69 (iterations 1–4) to 0.75 (5–8) and down to 0.58 (49–80). Rooms where every attempt fails supply 65% of the remaining distance signal late in training, against 43% at the start. In the partial view it stays at 0.81–0.88.
+
+**Where the agreement comes from** (cosine over all groups):
+
+| Advantages computed with | Full view | Partial view |
+|---|---|---|
+| everything, as trained | 0.66 | 0.85 |
+| shaping only (shared success reward removed) | 0.43 | 0.68 |
+| no division by the group's standard deviation | 0.90 | 0.93 |
+
+Both the shared success reward and the shaping itself create agreement. GRPO's normalization *lowers* it overall, because it gives groups where everyone failed as much weight as the others.
+
+**Suggested but not run:** changing one action in a loop to see if the model recovers, and action confidence around training collapses.
 
 Data: [D21](PROJECT_REFERENCE_DATA.md#d21).
 
@@ -921,7 +958,7 @@ Data: [D21](PROJECT_REFERENCE_DATA.md#d21).
 | [analysis/full/](../analysis/full/README.md) | the runbook, partial view, time course, steering, games, hints |
 | [analysis/project_reference.py](../analysis/project_reference.py) | builds the data appendix |
 | [experiments/](../experiments/) | one JSON file per experiment, each with notes |
-| [tests/](../tests/) | 204 tests, CPU only |
+| [tests/](../tests/) | 205 tests, CPU only |
 | [results/figures/](../results/figures/) | all summary graphs (in git) |
 | `results/` (the rest) | raw results, on styx only: training runs, hidden states, reports |
 | [report/main.tex](../report/main.tex) | the report template |
@@ -935,13 +972,13 @@ Data: [D21](PROJECT_REFERENCE_DATA.md#d21).
 | C2 partial-view training | `pickupdist_7b_partial{,_semantic,_seeds}` | `results/pickupdist_7b_partial*/` | [D2](PROJECT_REFERENCE_DATA.md#d2) |
 | C4–C5 | `probing`, `probing_v2`, `representation_controls` | `results/probing/`, `results/report/` | [D3](PROJECT_REFERENCE_DATA.md#d3)–[D7](PROJECT_REFERENCE_DATA.md#d7) |
 | C6 | `representation_analysis_shriaan*` | `results/representation_analysis_shriaan*/` | [D8](PROJECT_REFERENCE_DATA.md#d8), [D9](PROJECT_REFERENCE_DATA.md#d9) |
-| C7 | `hint_ablation` | `results/hint_ablation_20261206/` | [D16](PROJECT_REFERENCE_DATA.md#d16) |
+| C7 | `hint_ablation`, `hint_conflict` | `results/hint_ablation_20261206/`, `results/hint_conflict/` | [D16](PROJECT_REFERENCE_DATA.md#d16), [D21](PROJECT_REFERENCE_DATA.md#d21) |
 | C8 | `analysis/full/{games,game_findings,know_vs_do}.py` | `results/{games,know_vs_do}_20261206/` | [D16](PROJECT_REFERENCE_DATA.md#d16) |
 | C9 | `analysis/full/{conclusive,why,transfer}.py` | `results/representation_{conclusive,why}_20261204/` | [D13](PROJECT_REFERENCE_DATA.md#d13), [D14](PROJECT_REFERENCE_DATA.md#d14) |
 | C10 | `representation_analysis_partial5`, `representation_timecourse`, `representation_analysis_{steer,stitch}` | `results/representation_*/` | [D10](PROJECT_REFERENCE_DATA.md#d10)–[D15](PROJECT_REFERENCE_DATA.md#d15) |
 | C11 | `probing_fine`, `probe_geometry_7b`, `probe_geometry_7b_fine` | `results/probe_geometry_7b*/` | [D17](PROJECT_REFERENCE_DATA.md#d17) |
 | C12 | `cka_matrix_7b` | `results/cka_matrix_7b_v2/` | [D18](PROJECT_REFERENCE_DATA.md#d18) |
-| C15 | `analysis/full/{reward_signal,reward_conflict,residual_geometry,shared_failures}.py` (run directly, CPU) | `results/{reward_signal,reward_conflict,residual_geometry,shared_failures}_20261207/` | [D21](PROJECT_REFERENCE_DATA.md#d21) |
+| C15 | `analysis/full/{reward_signal,reward_signal_parts,reward_conflict,residual_geometry,shared_failures}.py` (run directly, CPU) | `results/{reward_signal,reward_conflict,residual_geometry,shared_failures}_20261207/` | [D21](PROJECT_REFERENCE_DATA.md#d21) |
 | C13 | `pickupdist_{1p5b,3b}_grpo`, `*_1p5b*` | on pod | – |
 | C14 | branch `sandra` | that branch's `artifacts/` | [D19](PROJECT_REFERENCE_DATA.md#d19) |
 

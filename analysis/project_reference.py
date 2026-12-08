@@ -494,6 +494,11 @@ def followups2():
     paste("results/residual_geometry_20261207/summary.md", "the visibility effect was found on these same runs, so the corrected p-values here do not make it a confirmed result.")
     sub("Shared failures and loops")
     paste("results/shared_failures_20261207/summary.md")
+    sub("Signal agreement over training, and where it comes from")
+    paste("results/reward_signal_parts_20261207/summary.md", "20 independent runs only, so the overall cosines differ slightly from the 42-run table above. A dash or nan means one reward gives "
+          "no signal there: with shaping only, all winning games earn the same total distance shaping.")
+    sub("Prompts whose hint contradicts the coordinates")
+    paste("results/hint_conflict/conflict/summary.md")
 
 
 def jobs():

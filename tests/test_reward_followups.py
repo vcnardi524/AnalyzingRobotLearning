@@ -39,3 +39,11 @@ def test_rescoring_matches_the_training_rewards():
         env.reset(7)
         assert got == [env.step(a).info["shaping"] for a in acts] + [0.0]
     assert len(r) == len(e["steps"])
+
+
+def test_hint_conflict_edits_one_fact_at_a_time():
+    from analysis.full.hint_conflict import edit, swap_sides
+
+    u = "Mission: x\n- red ball at column 2, row 5 (1 step ahead, 2 steps to your left)\n- red key at column 1, row 1 (3 steps to your right)"
+    v = edit(u, "- red ball at column 2, row 5 (", swap_sides)
+    assert v == u.replace("2 steps to your left", "2 steps to your right")

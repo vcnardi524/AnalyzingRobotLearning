@@ -84,6 +84,9 @@ Run names are fixed, because later stages read earlier stages' outputs by name:
 | `geometry_inputs.py` | inputs for `analysis/probe_geometry.py` on the 7B runs: links the finer time course, builds the partial-view states |
 | `geometry_tests.py` | statistics for probe geometry: run-level permutations with multiple-test correction, refit noise floor, base probes applied to trained models |
 | `reward_signal.py` | both rewards scored on every saved training game and passed through the training advantage code |
+| `reward_signal_parts.py` | does that agreement grow with skill, and does it come from the success reward, the shaping or the normalization? |
+| `gradients.py` | policy gradients of the two rewards on the same saved games (GPU, nothing trained) |
+| `hint_conflict.py` | prompts in which one hint contradicts the coordinates (GPU) |
 | `reward_conflict.py` | exact optima of the 250 rooms (Sandra's solver) and whether models follow their own reward where the rewards disagree |
 | `residual_geometry.py` | reward gap after removing task variables fitted on other rooms; mean shifts; shared whitening |
 | `shared_failures.py` | rooms solved by any of k models; loop lengths |

@@ -129,7 +129,8 @@ WRAPPED = {"extract": "analysis.extract_all", "perturb": "analysis.perturb", "up
            "probe_geometry": "analysis.probe_geometry", "cka_matrix": "analysis.cka_matrix",
            "full_gpu": "analysis.full.gpu", "full_analyze": "analysis.full.analyze",
            "full_partial": "analysis.full.partial", "full_stitch": "analysis.full.stitch",
-           "full_steer": "analysis.full.steer", "full_hints": "analysis.full.hints"}
+           "full_steer": "analysis.full.steer", "full_hints": "analysis.full.hints",
+           "full_gradients": "analysis.full.gradients", "full_hint_conflict": "analysis.full.hint_conflict"}
 
 
 def run_wrapped(mode: str, options: dict, out: str) -> None:

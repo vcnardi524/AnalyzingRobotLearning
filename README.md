@@ -93,6 +93,9 @@ and what is "directly in front of you". Both can be computed from the coordinate
 
 The models never trained without hints, so this shows what they rely on, not what they could learn.
 
+**When a hint contradicts the coordinates, the models follow the hint.** With the target's left/right swapped, they turn to the false side in 81% of states (the same
+rate as turning correctly with a true prompt). False coordinates with a true hint change nothing. If the "in front of you" line falsely names the target, they pick up in 90% of states.
+
 ![hints](results/figures/paper_hints.png)
 
 **9. The models represent obstacles but don't act on them (exploratory).**
