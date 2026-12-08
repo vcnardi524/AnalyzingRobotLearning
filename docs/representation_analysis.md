@@ -279,7 +279,9 @@ Runs with different seeds change the weights in orthogonal directions, yet reach
    across layers, state sets and iterations of these runs, but has not been confirmed on new ones. We can't say that partial
    observability causes it, because the setups differ in other ways.
 5. **Readouts transfer between models after a rotation** about as well across rewards as within one.
-6. **The full-view skill depends on two hints in the prompt,** and the models represent obstacles without acting on them (last section).
+6. **The full-view skill depends on two hints in the prompt,** and the models represent obstacles without acting on them
+   ("Known, not used, not computed").
+7. **RL keeps what we can read but moves the directions that read it,** with no detectable reward effect in the full view ("Probe geometry").
 
 **Limitations:**
 - one task, LoRA rank 64, the last-prompt-token state, 5 runs per reward;
@@ -389,6 +391,52 @@ The models never trained without hints, so this shows what they rely on, not wha
 
 **Partial-view failures are mostly invalid actions.** 70% of the trained models' failed games end because the model keeps writing actions
 that don't exist, such as `GO_TO blue box` (untrained model: 1 of 58). Malformed outputs were excluded from that training data.
+
+# Probe geometry: the information stays, its directions move (exploratory)
+
+Victor's analysis ([probe_geometry.md](probe_geometry.md)) on the 7B runs. Experiments: `probe_geometry_7b`, `probe_geometry_7b_fine` and
+`probing_fine`. Results on styx: `results/probe_geometry_7b/{main,strong}/` and `results/probe_geometry_7b_fine/{main,partial}/`.
+The statistics are ours: `analysis/full/geometry_tests.py` → `tests.json` in each run directory except `probe_geometry_7b/main`, whose
+iterations the finer run repeats.
+
+![probe rotation](../results/figures/paper_probe_rotation.png)
+
+**Old probe vs refitted probe, layer 24** (mean of 10 runs, held-out rooms; R² for distance, otherwise accuracy averaged over class pairs):
+
+| concept | guessing | untrained model | full view, it. 32: old probe / refitted | partial view: untrained | partial view, it. 80: old probe / refitted |
+|---|---|---|---|---|---|
+| distance to target (R²) | 0 | 0.71 | 0.50 / 0.71 | 0.79 | 0.45 / 0.80 |
+| target direction | 0.60 / 0.51 | 0.90 | 0.80 / 0.89 | 0.94 | 0.71 / 0.93 |
+| object in front | 0.68 / 0.79 | 1.00 | 0.97 / 1.00 | 1.00 | 0.96 / 1.00 |
+| number of targets | 0.74 / 0.63 | 0.88 | 0.80 / 0.89 | 0.89 | 0.74 / 0.90 |
+| best action | 0.49 / 0.56 | 0.95 | 0.91 / 0.95 | 0.94 | 0.81 / 0.94 |
+| facing | 0.51 / 0.50 | 1.00 | 0.73 / 0.99 | 0.99 | 0.69 / 0.97 |
+| target closer than a wrong object | 0.62 / 0.58 | 0.92 | 0.86 / 0.92 | 0.98 | 0.86 / 0.97 |
+| target type | 0.53 / 0.50 | 0.79 | 0.64 / 0.79 | 0.81 | 0.65 / 0.75 |
+| target color | 0.47 / 0.51 | 0.49 | 0.47 / 0.52 | 0.72 | 0.58 / 0.73 |
+| target in view | – / 0.72 | – | – | 1.00 | 0.91 / 1.00 |
+
+"Guessing" is always picking the commoner class (full / partial view).
+
+- **The information stays.** Refitted probes match the untrained model's. The exception is target type in the partial view (0.81 → 0.75).
+- **The directions move, by more than probe noise.** A probe refitted on other rooms also moves, so we split the rooms in half, refitted on
+  each half and corrected for that. The corrected cosine to the untrained direction at layer 24 is 0.35–0.62 in the full view (without target
+  color, whose probe barely works) and 0.22–0.56 in the partial view. The raw `drift_L*.png` curves overstate the movement.
+- **Full view: no detectable reward effect.** At layers 24 and 28, none of 99 comparisons per layer (9 drift, 36 overlap, 54 angle) is
+  significant after correction within each family (smallest corrected p = 0.60). Same-reward runs are not closer to each other than
+  cross-reward runs (mean cosine 0.23 vs 0.25 at layer 24).
+- **4× stronger shaping (3 vs 3 runs):** the same movement, and again no reward effect. This test is weak: with 3 vs 3 runs the smallest
+  possible two-sided p is 0.1.
+- **Partial view: hints only.** 7 of 45 overlaps have p < 0.05 at layer 24, and none survives correction. The one Victor asked about,
+  distance to target vs "target closer", is 0.07 after distance training and 0.03 after semantic (untrained 0.05): p = 0.008, corrected 0.40.
+  The full view shows no such difference (0.17 vs 0.16, p = 0.78).
+- **Don't read conclusions from the PCA pictures.** On average the top 3 components hold under 5% of each probe direction.
+
+**How this fits "RL re-weights existing directions".** That result is about where most of the *variance* of the change lies. These probe
+directions lie almost entirely outside the top components, so both can be true.
+
+**Caveat.** A ridge probe's direction depends on everything else that varies in the states, not only on the concept. So "the direction moved"
+means the direction that best reads the concept moved.
 
 # Bigger picture
 

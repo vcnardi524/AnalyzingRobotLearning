@@ -1,0 +1,48 @@
+{
+  "description": "Probe geometry of the 7B runs over training: full view (iterations 1-32, 5+5 runs) and partial view (iterations 8 and 80, 5+5 runs)",
+  "notes": "Victor's analysis/probe_geometry.py. main: results/probing_fine. partial: the runbook's 2,400 balanced partial-view states (step 0, no history) at layers 13/19/24/28, converted by analysis/full/geometry_inputs.py, plus a 'target_visible' concept. Other layers were not extracted and stay empty.",
+  "task": "analysis",
+  "seed": 0,
+  "model": {
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "dtype": "bfloat16"
+  },
+  "analysis": {
+    "mode": "probe_geometry"
+  },
+  "slurm": {
+    "cluster": "styx",
+    "partition": "styx",
+    "mem": null,
+    "gpus": 1,
+    "gpu_type": "h200-1g.35gb",
+    "cpus": 8,
+    "time": "12:00:00"
+  },
+  "runs": [
+    {
+      "name": "main",
+      "analysis": {
+        "mode": "probe_geometry",
+        "options": {
+          "root": "results/probing_fine",
+          "tags": "initial,seed1,seed2,seed3,seed4",
+          "iterations": "1,2,4,8,12,16,24,32",
+          "device": "cuda"
+        }
+      }
+    },
+    {
+      "name": "partial",
+      "analysis": {
+        "mode": "probe_geometry",
+        "options": {
+          "root": "results/probing_partial_7b",
+          "tags": "s0,s1,s2,s3,s4",
+          "device": "cuda",
+          "layers": "24,28"
+        }
+      }
+    }
+  ]
+}

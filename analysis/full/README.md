@@ -81,6 +81,8 @@ Run names are fixed, because later stages read earlier stages' outputs by name:
 | `games.py`, `game_findings.py` | replay every saved evaluation and training game: obstacles, loops, efficiency, shared failures, invalid actions |
 | `hints.py`, `hint_findings.py` | whole full-view games with prompt hints removed, and what each hint is used for |
 | `know_vs_do.py` | is "route blocked" / target direction in the representation, and does the policy act on it? |
+| `geometry_inputs.py` | inputs for `analysis/probe_geometry.py` on the 7B runs: links the finer time course, builds the partial-view states |
+| `geometry_tests.py` | statistics for probe geometry: run-level permutations with multiple-test correction, refit noise floor, base probes applied to trained models |
 | `paper_figures.py` | report and slide figures (`results/figures/paper_*.png`) |
 | `conclusive.py` | no-training checks: robustness of the visibility effect, drift control, whole-episode behavior, LoRA weight space |
 | `partial.py` | the same analyses for the partial-view runs (distance vs semantic, independent seeds): plan, behavior, CKA/RSA, classifier, probes, edits, patching stats, CKNNA, report |

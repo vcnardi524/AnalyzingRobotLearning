@@ -19,6 +19,7 @@ OUT = "results/figures"
 GAMES = "results/games_20261206"
 HINTS = "results/hint_ablation_20261206/hints_full/episodes.jsonl"
 TC = "results/representation_timecourse_20261203/analysis/result.json"
+GEOMETRY = "results/probe_geometry_7b_fine/main"
 MAIN = r"^(distance|semantic)(_seed\d)?$"
 BLUE, ORANGE, GREY, INK, INK2 = "#257de0", "#f47230", "#b5b5b5", "#191919", "#666666"
 plt.rcParams.update({"font.size": 12, "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": "#9a9a9a",
@@ -187,6 +188,34 @@ def know_vs_do():
     save(fig, "know_vs_do")
 
 
+def probe_rotation(layer="24"):
+    """Base-model probes vs refitted probes on the trained full-view models (analysis/full/geometry_tests.py)."""
+    t = json.load(open(f"{GEOMETRY}/tests.json"))["layers"][layer]["transfer"]
+    names = {"facing": "Which way the agent faces", "target_dir": "Direction of the target",
+             "n_targets": "Number of targets", "opt_action": "Best next action"}
+    fig, axes = plt.subplots(1, 4, figsize=(14, 4), sharey=True)
+    for ax, (c, name) in zip(axes, names.items()):
+        d = pd.DataFrame(t[c])
+        base = d[d.it == 0].iloc[0]
+        for key, col, ls, lab in (("own_probe", "#0f8a6d", "-", "probe refitted on the trained model"),
+                                  ("base_probe", "#a13fb5", "--", "untrained model's probe, unchanged")):
+            g = d[d.it > 0].groupby("it")[key]
+            x = [0, *g.mean().index]
+            mu, sd = np.array([base[key], *g.mean()]), np.array([0, *g.std(ddof=1)])
+            ax.plot(x, mu, ls, color=col, lw=2, label=lab)
+            ax.fill_between(x, mu - sd, mu + sd, color=col, alpha=0.15, lw=0)
+            ax.text(33, mu[-1], f"{100 * mu[-1]:.0f}%", va="center", color=INK, fontsize=11)
+        ax.axhline(base.baseline, color=INK2, lw=1, ls=":", label="always guessing the commoner class")
+        ax.set(title=name, xlabel="training iteration", ylim=(0.4, 1.03), xlim=(0, 38), xticks=[0, 8, 16, 24, 32])
+    axes[0].set_ylabel("accuracy on held-out rooms")
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.91))
+    fig.savefig(os.path.join(OUT, "paper_probe_rotation.png"))
+    plt.close(fig)
+    print("wrote probe_rotation")
+
+
 def example_room(d, room=1065):
     import analysis.full.state as S
 
@@ -219,6 +248,7 @@ def main():
     timecourse()
     hints()
     know_vs_do()
+    probe_rotation()
     example_room(d)
 
 

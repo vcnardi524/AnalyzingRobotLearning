@@ -147,6 +147,8 @@ def fit_model(h: np.ndarray, states: list[dict], concepts: dict, splits, n_pcs: 
             out[f"{k}_{c}"] = np.full(shape, np.nan, np.float32)
     for layer in range(n_layers):
         X = np.asarray(h[:, layer], dtype=np.float32)
+        if not X.any():
+            continue  # layer not extracted (all zeros, analysis/full/geometry_inputs.py): its numbers stay NaN
         mu, sd = X[fit].mean(0), np.maximum(X[fit].std(0), 1e-6)
         Z = torch.tensor((X - mu) / sd, device=device)
         center = Z.mean(0)

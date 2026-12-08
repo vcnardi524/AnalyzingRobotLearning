@@ -93,7 +93,9 @@ Runtime: CPU, a few hours per view. It refits about 50 probes per checkpoint and
   positively, because both separate the same `ahead` states. Axes with no class in common (`ahead|behind` vs
   `left|right`) are the cleanest comparison.
 - Partial view: one reward, so each run is compared with the base model and with the other seeds.
-- No significance tests yet. The spread across the 3 seeds (thin lines) is the noise reference.
+- This module runs no significance tests. The spread across seeds (thin lines) is its noise reference. For the 7B runs,
+  `analysis/full/geometry_tests.py` adds them; the results are in [representation_analysis.md](representation_analysis.md)
+  ("Probe geometry").
 
 ## All-pairs CKA matrix
 

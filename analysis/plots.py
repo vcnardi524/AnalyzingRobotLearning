@@ -16,6 +16,7 @@ PAIR_COLOR = "#9467bd"
 
 
 def color(name: str) -> str:
+    """One colour per reward (also for rewards other than distance / semantic)."""
     return COLORS.get(name, _OTHER[sum(map(ord, name)) % len(_OTHER)])
 
 
