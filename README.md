@@ -23,10 +23,15 @@ Everything in one place, with how far to trust each result: **[docs/PROJECT_REFE
 - A classifier names the reward of an unseen run at chance (51%), but separates early from late training at 81%.
 - Switching only the reward changes the model about as much as re-rolling only the sampling (similarity 0.890 vs 0.905, where 1 = identical).
 - One training run per reward would have misled us: seed 0 showed a clear effect (+6.7 points) and seed 1 reversed it (−3.4).
+- Runs trained with different rewards are as alike as runs trained with the same reward, also when we compare only each state's nearest neighbours
+  (CKNNA, layer 24: 0.947 vs 0.942, p = 0.87). The partial view on the right is finding 6.
+
+![CKNNA, same vs different rewards](results/figures/cknna_same_vs_cross.png)
 
 **3. Why the reward matters so little: the training signals mostly agree.** We scored all 156,928 training games with both rewards.
 - If any of the 8 attempts in a room succeeds, both rewards push the model almost the same way (cosine 0.90–0.98). If all 8 fail, their advice is nearly unrelated
   in the full view (0.03) and weakly related in the partial view (0.24).
+- The gradients agree too. On the same games, the two rewards' gradients have cosine 0.97 (full view) and 0.95 (partial view) in rooms with at least one success.
 - In 144 of 250 test rooms the semantic reward's best route is a detour. Semantic-trained models take it in under 1% of games.
 
 This is part of the explanation, not all of it: over all full-view games the signals still differ (0.65), yet the models end up alike.
@@ -99,7 +104,9 @@ How the probe directions are arranged in each checkpoint's own PCA space, and ho
 - **Where the change happens.** Early and middle layers get a constant offset, and layers 18+ are restructured.
 - **Behavior.** Every model becomes invariant to irrelevant details (e.g. a recolored distractor) and responds more selectively to relevant ones.
 
-![CKA by layer](results/figures/cka_by_layer.png)
+All 10 independent full-view runs at iteration 32:
+
+![CKA by layer, all seeds](results/figures/cka_by_layer_all_seeds.png)
 
 **R7. The full representation-analysis runbook (Shriaan's spec) confirms it, under stricter controls.**
 Details are in [docs/representation_analysis.md](docs/representation_analysis.md) and the code is in
@@ -192,6 +199,9 @@ browser for a layer slider.
 **R14. Why the reward matters so little (follow-up on saved data).**
 - **Similar training signals.** We scored all 156,928 training games with both rewards. When at least one of the 8 attempts in a room succeeds, the
   two rewards' advantages almost agree (cosine 0.90–0.98). They are nearly unrelated when all attempts fail (0.03 full view, 0.24 partial).
+- **Similar gradients.** On a sample of the same games (20 runs, checkpoints 1–32), the two rewards' weight gradients have cosine 0.83 (full view) and 0.94 (partial
+  view) over all rooms, and 0.97 and 0.95 in rooms with at least one success. Shuffled rewards give 0.03 and 0.17. When all attempts fail it is −0.23 and 0.31, from few, very
+  variable batches. At iteration 32 in the full view the runs range from −1 to 1 (mean 0.53, 8 usable runs).
 - **Not followed where it matters.** In 144 of 250 test rooms the semantic reward's best route is a detour. Semantic-trained models play it in under 1% of
   games and don't differ from distance-trained ones (p = 0.29 full view, 0.48 partial).
 - **The partial-view gap (finding R10)** disappears when "is the target in view?" is removed, with the removal fitted on other rooms (+0.075 → +0.004).

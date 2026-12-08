@@ -98,6 +98,7 @@ Trust labels:
 | 28 | Distance shaping keeps the optimum, semantic doesn't | semantic changes it in 7–8 of 10 rooms | Reported (exact computation) | [C14](#c14-the-tabular-study-exact-optima-and-q-learning) |
 | 29 | Distance shaping speeds up Q-learning | 83.8% vs 72.1% success at 50k steps | Reported | [C14](#c14-the-tabular-study-exact-optima-and-q-learning) |
 | 30 | On the same games, the two rewards send similar training signals when any attempt succeeds | cosine 0.91–0.98 full, 0.90–0.97 partial; 0.03 / 0.24 when all 8 fail | Solid | [C15](#c15-why-does-the-reward-matter-so-little) |
+| 36 | On the same games, the two rewards' weight gradients agree when any attempt succeeds | cosine 0.97 full, 0.95 partial; all rooms 0.83 / 0.94 | Solid for rooms with a success (0.92–1.00 at every checkpoint, mean over runs); over all rooms it is mixed at iteration 32 in the full view | [C15](#c15-why-does-the-reward-matter-so-little) |
 | 31 | Models don't follow their own reward where the rewards disagree | 144 conflict rooms; semantic regret p = 0.29 / 0.66 / 0.48 | Null | [C15](#c15-why-does-the-reward-matter-so-little) |
 | 32 | The partial-view gap is a stretched "target in view?" split | gap +0.075 → +0.004 once removed, fitted on other rooms | Exploratory | [C15](#c15-why-does-the-reward-matter-so-little) |
 | 33 | Ten models solve little more than one | 81% → 88% of rooms full view; independent failures would give 100% | Solid | [C15](#c15-why-does-the-reward-matter-so-little) |
@@ -410,11 +411,15 @@ Both seeds show "significant" effects, and they disagree. The same happens in se
 | **Control: training stage, iteration 4 vs 32** | **0.82–0.86, 16–18 of 20 right, p = 0.032** (the smallest possible) | the test can find a real signal |
 | **Control: which seed is this?** | **1.00** (chance 0.2) | every run has its own fingerprint |
 | Same top action | 0.870 vs 0.871, p = 0.57 | same decisions |
-| Neighbourhood similarity (CKNNA) | 0.942 vs 0.947 | nothing |
+| Neighbourhood similarity (CKNNA), layer 24 | 0.942 vs 0.947, p = 0.87 | nothing |
 
 One control is weaker than it looks. The *reliability* version of the training-stage control reached only 0.32 (p = 0.16) in the main design, so that particular test has limited power. The classifier control is the convincing one.
 
 ![reward vs stage](../results/figures/reward_vs_stage.png)
+
+CKNNA in both views (the partial view is [C10](#c10-partial-view-a-possible-reward-effect); p-values not corrected):
+
+![CKNNA](../results/figures/cknna_same_vs_cross.png)
 
 ### Stronger contrast (4× shaping, 3 + 3 runs)
 Reliability −0.04 (p = 0.43), CKA 0.819 same vs 0.852 different (p = 0.75), classifier 0.28–0.50 at layers 19–28. At layer 13 the classifier got 5 of 6 runs right, with p = 0.14. With 3 seeds that is the smallest p possible in this test, so it is a weak design.
@@ -442,7 +447,7 @@ Data: [D3](PROJECT_REFERENCE_DATA.md#d3)–[D9](PROJECT_REFERENCE_DATA.md#d9).
 
 **Where the change is.** CKA between untrained and trained models (iteration 32) is 0.99 over layers 1–13 and 0.55–0.77 over layers 18–28, depending on the run.
 
-![CKA by layer](../results/figures/cka_by_layer.png)
+![CKA by layer, all seeds](../results/figures/cka_by_layer_all_seeds.png)
 
 **Early layers do change, by a constant.** Every run adds an offset there that is the same for all states. CKA ignores it. This corrected our first reading, that early layers were "untouched".
 
@@ -763,7 +768,7 @@ Read on that branch: `docs/final_findings.md`, `docs/general_theory.md`, `docs/c
 
 ## C15. Why does the reward matter so little?
 
-Four analyses on saved data, run on Dec 7 after an AI-written review of this document suggested them. The main measures were fixed in the code before we saw results. No new training and no GPU.
+Four analyses on saved data, run on Dec 7 after an AI-written review of this document suggested them. The main measures were fixed in the code before we saw results. No new training and no GPU. The gradient comparison below came later the same day and did use a GPU.
 
 ![reward signal](../results/figures/paper_reward_signal.png)
 
@@ -791,6 +796,22 @@ Where they agree depends on how the 8 attempts in a room went:
 - **It doesn't explain the partial-view effect.** There the two signals are more alike, yet the representations separate. The views use different advantage rules, so their cosines aren't directly comparable.
 - **4× shaping barely changes it** (cosine 0.63 full, 0.81 partial), because advantages are rescaled within each group.
 - **Limit:** this compares signals on fixed games. With another reward the model would have played other games.
+
+### The weight gradients agree too
+Similar advantages don't guarantee similar weight updates, so we measured the gradients. For 20 independent runs and checkpoints 1, 4, 8, 16 and 32, we took games that the checkpoint itself had played (up to 48 model calls per room) and computed the LoRA gradient under each reward. Cosine, mean over runs:
+
+| Rooms | Full view | Partial view |
+|---|---|---|
+| **All rooms** | **0.83** (runs 0.57–0.93) | **0.94** (0.84–0.99) |
+| At least one success | 0.97 | 0.95 |
+| All 8 attempts fail | −0.23 (21 batches) | 0.31 (11 batches) |
+| Control: semantic advantages shuffled within the room, all rooms | 0.03 | 0.17 |
+
+- **Not uniform over training.** Full view: 0.79, 0.82, 0.93, 0.99 at checkpoints 1, 4, 8, 16, then 0.53 at 32, with runs from −1 to 1. Two of the 10 runs had no usable signal there. Partial view: 0.89–0.98 throughout.
+- **The all-lost numbers are weak.** They come from few batches and vary widely between runs.
+- **Which rooms are sampled matters far more than which reward.** Under one reward, the gradients of two halves of the rooms have cosine of only −0.08 to 0.20.
+- **Check:** recomputed log-probabilities match the stored ones (largest mean gap 0.021, limit 0.05).
+- **Limit:** these are raw gradients on sampled games, not the full training step (clipped Adam on shuffled minibatches), and nothing after iteration 32 was measured.
 
 ### Where the rewards want different routes, the models don't follow their own
 Sandra's exact solver, applied to our 250 test rooms (undiscounted; it reproduces the published result for rooms 0–9):
@@ -978,7 +999,7 @@ Data: [D21](PROJECT_REFERENCE_DATA.md#d21).
 | C10 | `representation_analysis_partial5`, `representation_timecourse`, `representation_analysis_{steer,stitch}` | `results/representation_*/` | [D10](PROJECT_REFERENCE_DATA.md#d10)–[D15](PROJECT_REFERENCE_DATA.md#d15) |
 | C11 | `probing_fine`, `probe_geometry_7b`, `probe_geometry_7b_fine` | `results/probe_geometry_7b*/` | [D17](PROJECT_REFERENCE_DATA.md#d17) |
 | C12 | `cka_matrix_7b` | `results/cka_matrix_7b_v2/` | [D18](PROJECT_REFERENCE_DATA.md#d18) |
-| C15 | `analysis/full/{reward_signal,reward_signal_parts,reward_conflict,residual_geometry,shared_failures}.py` (run directly, CPU) | `results/{reward_signal,reward_conflict,residual_geometry,shared_failures}_20261207/` | [D21](PROJECT_REFERENCE_DATA.md#d21) |
+| C15 | `analysis/full/{reward_signal,reward_signal_parts,reward_conflict,residual_geometry,shared_failures}.py` (run directly, CPU), `gradient_alignment` (GPU) | `results/{reward_signal,reward_conflict,residual_geometry,shared_failures}_20261207/`, `results/gradient_alignment_v2/` | [D21](PROJECT_REFERENCE_DATA.md#d21) |
 | C13 | `pickupdist_{1p5b,3b}_grpo`, `*_1p5b*` | on pod | – |
 | C14 | branch `sandra` | that branch's `artifacts/` | [D19](PROJECT_REFERENCE_DATA.md#d19) |
 

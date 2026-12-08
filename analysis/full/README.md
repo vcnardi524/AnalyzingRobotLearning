@@ -86,6 +86,7 @@ Run names are fixed, because later stages read earlier stages' outputs by name:
 | `reward_signal.py` | both rewards scored on every saved training game and passed through the training advantage code |
 | `reward_signal_parts.py` | does that agreement grow with skill, and does it come from the success reward, the shaping or the normalization? |
 | `gradients.py` | policy gradients of the two rewards on the same saved games (GPU, nothing trained) |
+| `cka_by_layer_all_seeds.py`, `cknna_figure.py` | same-reward vs different-reward similarity of the independent runs: CKA by layer (full view) and CKNNA (both views) |
 | `hint_conflict.py` | prompts in which one hint contradicts the coordinates (GPU) |
 | `reward_conflict.py` | exact optima of the 250 rooms (Sandra's solver) and whether models follow their own reward where the rewards disagree |
 | `residual_geometry.py` | reward gap after removing task variables fitted on other rooms; mean shifts; shared whitening |

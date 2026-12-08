@@ -129,6 +129,15 @@ A classifier that predicts the reward of held-out runs from layer 24 scores 0.51
 partial view ($p=0.24$); chance is 0.5. In the full view, the same kind of classifier separates early from late checkpoints with
 accuracy 0.86 ($p=0.032$), so it can detect a real difference.
 
+\begin{figure}[h]\centering
+\includegraphics[width=.9\linewidth]{cknna_same_vs_cross.png}
+\caption{Similarity of local neighborhoods (CKNNA, $k=10$) between pairs of runs. Each dot is a pair, and lines are means. $p$-values are one-sided
+run-level permutation tests, not corrected for the number of layers.}
+\label{fig:cknna}
+\end{figure}
+CKNNA, which compares only each state's nearest neighbors, gives the same picture (Figure~\ref{fig:cknna}). At layer 24, same-reward and different-reward pairs
+score 0.942 and 0.947 in the full view ($p=0.87$), and 0.924 and 0.881 in the partial view ($p=0.016$).
+
 \paragraph{One seed would have misled us.} With seed 0, a linear probe decoded the target's direction better from the distance
 model than from the semantic one ($+6.7$ points, 95\% CI $[4.2, 9.0]$ over rooms). With seed 1 the sign flipped ($-3.4$,
 $[-5.8, -0.9]$).
@@ -136,9 +145,10 @@ $[-5.8, -0.9]$).
 
 \subsection{RL changes the same parts of the model in every run}
 \begin{figure}[h]\centering
-\includegraphics[width=.7\linewidth]{cka_by_layer.png}
-\caption{CKA between models by layer (full view, seed 0 only, iteration 80). RL changes the state-dependent geometry mostly after
-layer 14, and the two trained models stay closer to each other than to the untrained one.}
+\includegraphics[width=.75\linewidth]{cka_by_layer_all_seeds.png}
+\caption{CKA between models by layer (full view, 5 distance and 5 semantic runs, iteration 32). Lines are means and bands are $\pm1$ standard
+deviation over pairs of runs. RL changes the state-dependent geometry mostly after layer 13. In the later layers, trained models are on average closer to each other than to the
+untrained one, and pairs with different rewards are about as alike as pairs with the same reward.}
 \label{fig:layers}
 \end{figure}
 In the full view at layer 24, the untrained model's top 8 principal directions (of 3584) hold 41\% (distance) and 33\% (semantic) of the state-dependent change
@@ -213,6 +223,12 @@ before and after removing task variables fitted on other rooms.}
 42 runs, scored each game with both rewards, and passed both through our training code. The replay reproduces the logged rewards and advantage statistics
 exactly. If at least one attempt in a room succeeds, the two advantages almost agree (mean cosine 0.91--0.98 in the full view, 0.90--0.97 in the partial view). If
 all 8 fail, they are nearly unrelated (0.03 and 0.24). Over all groups the cosine is 0.65 and 0.85.
+
+\paragraph{The gradients agree as well.} For 20 independent runs and checkpoints 1, 4, 8, 16 and 32, we took games that the checkpoint itself had played (up to 48 model calls per
+room) and computed the policy gradient of the LoRA weights under each reward. In rooms with at least one success, the two gradients have mean cosine 0.97 (full view)
+and 0.95 (partial view). Over all rooms it is 0.83 and 0.94, against 0.03 and 0.17 when the semantic advantages are shuffled within a room. In rooms where all 8 attempts fail it
+is $-0.23$ and $0.31$, but this rests on 21 and 11 batches and varies widely between runs. Agreement is not uniform over training: in the full view at iteration 32 the mean is 0.53,
+with runs from $-1$ to $1$ (8 runs; the other two had no usable signal). These are raw gradients on sampled games, not the full clipped Adam update.
 
 \paragraph{Agreement follows success, but does not grow over full-view training.} Within every one of the 20 independent runs, iterations with more successes have more similar
 signals (mean Spearman correlation 0.51 full view, 0.56 partial view; sign-flip $p=0.002$ each). Part of this is mechanical, because fewer groups fail completely.

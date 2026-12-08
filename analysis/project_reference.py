@@ -499,6 +499,8 @@ def followups2():
           "no signal there: with shaping only, all winning games earn the same total distance shaping.")
     sub("Prompts whose hint contradicts the coordinates")
     paste("results/hint_conflict/conflict/summary.md")
+    sub("Gradients of both rewards on the same games")
+    paste("results/gradient_alignment_v2/gradients/summary.md", "raw gradients on sampled games up to checkpoint 32, not the full training step. The all-lost rows rest on 21 (full) and 11 (partial) batches.")
 
 
 def jobs():

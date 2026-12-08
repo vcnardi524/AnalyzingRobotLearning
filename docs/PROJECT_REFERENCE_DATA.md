@@ -3808,7 +3808,7 @@ From branch `sandra`, commit `1387776`. These are that branch's published summar
 
 `uncommitted` = files with uncommitted changes when the job was submitted. Each results directory has its own `git.txt`. The first probing jobs (Nov 19–23) used an older launcher that did not write to this list.
 
-<details><summary>119 entries</summary>
+<details><summary>120 entries</summary>
 
 | submitted (UTC) | job | experiment | run | commit | uncommitted |
 |---|---|---|---|---|---|
@@ -3931,6 +3931,7 @@ From branch `sandra`, commit `1387776`. These are that branch's published summar
 | 2026-12-07T21:41:56Z | 34834 | cka_matrix_7b | full | 9ba2159 | 4 |
 | 2026-12-08T00:08:00Z | 34847 | gradient_alignment | gradients | d8aea97 | 7 |
 | 2026-12-08T00:08:01Z | 34849 | hint_conflict | conflict | d8aea97 | 7 |
+| 2026-12-08T04:53:18Z | 34880 | gradient_alignment | gradients | 50b72b7 | 1 |
 
 </details>
 
@@ -4266,4 +4267,48 @@ Failed games: 477. Length of the repeating state cycle (0 = no cycle of length 8
 | turn, mirror cell free | false coordinates | 98 | turns to the other side | 0.07 | **0.02** | 0.00 | 0.09 | 0.02 | 0.01 | 1.00 |
 
 "Real side" is the side in the true room. With a false hint, the coordinates still point to it. With false coordinates, the hint still points to it.
+
+
+### Gradients of both rewards on the same games
+
+*Source: `results/gradient_alignment_v2/gradients/summary.md`*
+
+> **Read this first:** raw gradients on sampled games up to checkpoint 32, not the full training step. The all-lost rows rest on 21 (full) and 11 (partial) batches.
+
+#### Gradient agreement between the two rewards
+
+20 runs, 100 batches (checkpoints [1, 4, 8, 16, 32]). Largest mean log-probability gap to the stored games: 0.0211.
+
+Cosine, mean over runs (each run averaged over its checkpoints).
+
+| view | groups | distance vs semantic: advantages | **gradients** | lowest run | highest run | distance vs sparse: gradients | semantic vs sparse: gradients | shuffled control: gradients |
+|---|---|---|---|---|---|---|---|---|
+| partial | all | 0.91 | **0.94** | 0.84 | 0.99 | 0.95 | 0.94 | 0.17 |
+| partial | at least one win | 0.95 | **0.95** | 0.87 | 1.00 | 0.97 | 0.96 | 0.15 |
+| partial | all lost | 0.31 | **0.31** | -0.45 | 0.98 | nan | nan | 0.28 |
+| full | all | 0.81 | **0.83** | 0.57 | 0.93 | 0.91 | 0.97 | 0.03 |
+| full | at least one win | 0.97 | **0.97** | 0.89 | 1.00 | 0.99 | 0.98 | 0.06 |
+| full | all lost | -0.12 | **-0.23** | -0.94 | 0.42 | nan | nan | 0.04 |
+
+##### Over training, all groups
+
+| view | checkpoint | runs | advantages | gradients | same reward, other rooms | gradients minus advantages | p |
+|---|---|---|---|---|---|---|---|
+| partial | 1 | 10 | 0.95 | 0.97 | 0.12 | +0.03 | 0.025 |
+| partial | 4 | 10 | 0.84 | 0.89 | 0.10 | +0.05 | 0.451 |
+| partial | 8 | 10 | 0.95 | 0.98 | 0.10 | +0.03 | 0.127 |
+| partial | 16 | 10 | 0.92 | 0.94 | 0.03 | +0.01 | 0.312 |
+| partial | 32 | 10 | 0.90 | 0.91 | 0.07 | +0.01 | 0.766 |
+| full | 1 | 10 | 0.67 | 0.79 | -0.08 | +0.12 | 0.096 |
+| full | 4 | 10 | 0.86 | 0.82 | 0.20 | -0.04 | 0.758 |
+| full | 8 | 10 | 0.89 | 0.93 | 0.20 | +0.04 | 0.119 |
+| full | 16 | 10 | 0.98 | 0.99 | -0.00 | +0.01 | 0.281 |
+| full | 32 | 8 | 0.62 | 0.53 | 0.00 | -0.09 | 0.477 |
+
+##### By depth, all groups
+
+| view | layers 0-9 | layers 10-18 | layers 19-27 |
+|---|---|---|---|
+| partial | 0.93 | 0.94 | 0.95 |
+| full | 0.82 | 0.82 | 0.86 |
 

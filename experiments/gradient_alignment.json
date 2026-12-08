@@ -1,6 +1,6 @@
 {
   "description": "Policy gradients of the distance, semantic and sparse reward on the same saved training games, 20 independent runs x 5 checkpoints",
-  "notes": "analysis/full/gradients.py. Backward passes only, nothing is trained. Finished batches are kept, so a rerun into the same directory continues.",
+  "notes": "analysis/full/gradients.py. Backward passes only, nothing is trained. Finished batches are kept, so a rerun into the same directory continues. First attempt (job 34847, micro-batch 8) ran out of GPU memory after 2 batches; now micro-batch 2 (1 in the partial view).",
   "task": "analysis",
   "seed": 0,
   "model": {
@@ -17,14 +17,16 @@
     "gpu_type": "h200-3g.71gb",
     "cpus": 8,
     "mem": null,
-    "time": "5:00:00"
+    "time": "3:00:00"
   },
   "runs": [
     {
       "name": "gradients",
       "analysis": {
         "mode": "full_gradients",
-        "options": {}
+        "options": {
+          "micro": "2"
+        }
       }
     }
   ]

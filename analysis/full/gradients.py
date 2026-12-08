@@ -178,8 +178,8 @@ def analyze(d):
     L += ["", "## Over training, all groups", "", "| view | checkpoint | runs | advantages | gradients | same reward, other rooms | gradients minus advantages | p |", "|---|---|---|---|---|---|---|---|"]
     for (v, k), x in A.groupby(["view", "iteration"], sort=False):
         x = x.dropna(subset=["grad distance-semantic"])
-        d, pv = flip((x["grad distance-semantic"] - x["adv distance-semantic"]).values)
-        L.append(f"| {v} | {k} | {len(x)} | {x['adv distance-semantic'].mean():.2f} | {x['grad distance-semantic'].mean():.2f} | {x[['rooms distance', 'rooms semantic']].mean().mean():.2f} | {d:+.2f} | {pv:.3f} |")
+        diff, pv = flip((x["grad distance-semantic"] - x["adv distance-semantic"]).values)
+        L.append(f"| {v} | {k} | {len(x)} | {x['adv distance-semantic'].mean():.2f} | {x['grad distance-semantic'].mean():.2f} | {x[['rooms distance', 'rooms semantic']].mean().mean():.2f} | {diff:+.2f} | {pv:.3f} |")
     L += ["", "## By depth, all groups", "", "| view | layers 0-9 | layers 10-18 | layers 19-27 |", "|---|---|---|---|"]
     for v, x in A.groupby("view", sort=False):
         m = x.groupby("run")[["layers 0-9", "layers 10-18", "layers 19-27"]].mean().mean()
