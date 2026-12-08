@@ -148,7 +148,17 @@ browser for a layer slider.
 ![mean CKA by success group](results/figures/cka_matrix_7b/groups_thr80.png)
 ![CKA matrix, layer 21](results/figures/cka_matrix_7b/cka_matrix_L21.png)
 
-Details: [docs/representation_analysis.md](docs/representation_analysis.md).
+**14. Why the reward matters so little (follow-up on saved data).**
+- **Similar training signals.** We scored all 156,928 training games with both rewards. When at least one of the 8 attempts in a room succeeds, the
+  two rewards' advantages almost agree (cosine 0.90–0.98). They are nearly unrelated when all attempts fail (0.03 full view, 0.24 partial).
+- **Not followed where it matters.** In 144 of 250 test rooms the semantic reward's best route is a detour. Semantic-trained models play it in under 1% of
+  games and don't differ from distance-trained ones (p = 0.29 full view, 0.48 partial).
+- **The partial-view gap (finding 10)** disappears when "is the target in view?" is removed, with the removal fitted on other rooms (+0.075 → +0.004).
+- **Same failures.** Ten full-view models together solve 88% of rooms, one alone 81%.
+
+![reward signal](results/figures/paper_reward_signal.png)
+
+Details: [docs/representation_analysis.md](docs/representation_analysis.md) and, for finding 14, [docs/PROJECT_REFERENCE.md](docs/PROJECT_REFERENCE.md) (C15).
 
 **Caveats:**
 - One task, one base model, LoRA only, one token position, 5 seeds per condition.

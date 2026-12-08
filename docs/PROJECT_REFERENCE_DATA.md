@@ -26,6 +26,7 @@ Every result table of the project, for looking numbers up. Start with [PROJECT_R
 - [D18. All-pairs CKA matrix: group means at every layer (89 full-view models)](#d18)
 - [D19. Tabular Q-learning study (Sandra)](#d19)
 - [D20. Every job submitted through the launcher on styx](#d20)
+- [D21. Training signal, conflict rooms, residual geometry, shared failures](#d21)
 
 <a id="d1"></a>
 
@@ -3930,4 +3931,257 @@ From branch `sandra`, commit `1387776`. These are that branch's published summar
 | 2026-12-07T21:41:56Z | 34834 | cka_matrix_7b | full | 9ba2159 | 4 |
 
 </details>
+
+
+<a id="d21"></a>
+
+## D21. Training signal, conflict rooms, residual geometry, shared failures
+
+
+### Both rewards scored on the same training games
+
+*Source: `results/reward_signal_20261207/summary.md`*
+
+> **Read this first:** cosine 1 = the two rewards would push the model the same way on these games. This compares signals on fixed games; it does not predict what another reward would have trained. The two views use different advantage rules, so don't compare their cosines directly.
+
+#### How different are the rewards at the optimizer?
+
+2452 training iterations, 42 runs, 156,928 games rescored. Largest difference from the logs: environment reward 0.0e+00, shaping 0.0e+00, advantage statistics 0.0e+00.
+
+##### All pairs
+
+| view | pair | runs | cosine | lowest | highest | same_sign | same_best_action | chance |
+|---|---|---|---|---|---|---|---|---|
+| full | 4x distance vs 4x semantic | 32 | 0.627 | 0.156 | 0.731 | 0.849 | 0.911 | 0.476 |
+| full | distance vs semantic | 32 | 0.647 | 0.163 | 0.746 | 0.865 | 0.923 | 0.476 |
+| full | distance vs shuffled semantic (control) | 32 | 0.050 | 0.006 | 0.086 | 0.605 | 0.441 | 0.473 |
+| full | distance vs sparse | 32 | 0.683 | 0.149 | 0.796 | 0.928 | 0.978 | 0.476 |
+| full | semantic vs sparse | 32 | 0.886 | 0.251 | 0.983 | 0.969 | 0.976 | 0.476 |
+| partial | 4x distance vs 4x semantic | 10 | 0.806 | 0.757 | 0.847 | 0.905 | 0.916 | 0.458 |
+| partial | distance vs semantic | 10 | 0.851 | 0.829 | 0.898 | 0.929 | 0.939 | 0.458 |
+| partial | distance vs shuffled semantic (control) | 10 | 0.114 | 0.083 | 0.157 | 0.621 | 0.443 | 0.456 |
+| partial | distance vs sparse | 10 | 0.891 | 0.852 | 0.926 | 0.959 | 0.984 | 0.460 |
+| partial | semantic vs sparse | 10 | 0.904 | 0.840 | 0.948 | 0.961 | 0.964 | 0.460 |
+
+##### Distance vs semantic by phase
+
+| view | phase | runs | cosine | lowest | highest | same_sign | same_best_action | chance |
+|---|---|---|---|---|---|---|---|---|
+| full | 1-8 | 20 | 0.693 | 0.356 | 0.867 | 0.870 | 0.920 | 0.469 |
+| full | 33+ | 30 | 0.539 | 0.084 | 0.877 | 0.880 | 0.943 | 0.485 |
+| full | 9-32 | 30 | 0.666 | 0.314 | 0.825 | 0.867 | 0.927 | 0.477 |
+| partial | 1-8 | 10 | 0.846 | 0.770 | 0.929 | 0.910 | 0.925 | 0.444 |
+| partial | 33+ | 10 | 0.858 | 0.811 | 0.909 | 0.949 | 0.951 | 0.466 |
+| partial | 9-32 | 10 | 0.839 | 0.718 | 0.921 | 0.924 | 0.940 | 0.466 |
+
+##### Distance vs semantic by group outcome
+
+| view | outcome | runs | cosine | lowest | highest | same_sign | same_best_action | chance |
+|---|---|---|---|---|---|---|---|---|
+| full | all lost | 32 | 0.029 | -0.259 | 0.560 | 0.528 | 0.567 | 0.446 |
+| full | all won | 32 | 0.977 | 0.937 | 1.000 | 0.978 | 0.977 | 0.483 |
+| full | mixed | 32 | 0.906 | 0.757 | 0.977 | 0.901 | 0.943 | 0.467 |
+| partial | all lost | 10 | 0.236 | 0.047 | 0.481 | 0.669 | 0.674 | 0.431 |
+| partial | all won | 10 | 0.896 | 0.829 | 0.944 | 0.940 | 0.950 | 0.473 |
+| partial | mixed | 10 | 0.972 | 0.957 | 0.986 | 0.958 | 0.951 | 0.453 |
+
+##### Raw shaping reward per step, correlation distance vs semantic (mean over runs)
+
+- full: 0.384 (runs 0.282 to 0.467)
+- partial: 0.420 (runs 0.382 to 0.466)
+
+##### Where the signal is: share of groups, and of squared advantage (distance / semantic)
+
+| view | outcome | groups | distance | semantic |
+|---|---|---|---|---|
+| full | all lost | 0.19 | 0.52 | 0.22 |
+| full | all won | 0.71 | 0.20 | 0.35 |
+| full | mixed | 0.10 | 0.28 | 0.44 |
+| partial | all lost | 0.07 | 0.17 | 0.10 |
+| partial | all won | 0.70 | 0.30 | 0.32 |
+| partial | mixed | 0.23 | 0.54 | 0.58 |
+
+
+### Rooms where the rewards want different solutions
+
+*Source: `results/reward_conflict_20261207/summary.md`*
+
+#### Rooms where the rewards want different solutions
+
+Solver check: reproduces the published result for rooms 0-9 (semantic differs in 7 of 10, distance in 0). Held-out rooms solved exactly: 250 of 250 (not solved: {}).
+
+- distance-optimal = sparse-optimal in 250 of 250 rooms
+- **conflict rooms** (no semantic-optimal solution is sparse-optimal): 144 of 250; the semantic optimum takes 6.2 more actions on average
+- rooms where the two rewards already want a different FIRST action: 25
+
+##### full view, 5 + 5 independent runs, iteration 32
+
+| rooms | measure | untrained | sparse | distance | semantic | distance - semantic | p |
+|---|---|---|---|---|---|---|---|
+| conflict | semantic regret **(primary)** | 1.163 | - | 0.472 | 0.444 | +0.029 | 0.286 |
+| conflict | semantic-optimal games | 0.000 | - | 0.000 | 0.003 | -0.003 | 0.444 |
+| conflict | sparse-optimal games | 0.104 | - | 0.593 | 0.613 | -0.019 | 0.532 |
+| conflict | success | 0.139 | - | 0.771 | 0.793 | -0.022 | 0.365 |
+| agree | semantic regret | 0.914 | - | 0.184 | 0.167 | +0.017 | 0.405 |
+| agree | semantic-optimal games | 0.151 | - | 0.819 | 0.828 | -0.009 | 0.667 |
+| agree | sparse-optimal games | 0.151 | - | 0.825 | 0.834 | -0.009 | 0.675 |
+| agree | success | 0.170 | - | 0.840 | 0.853 | -0.013 | 0.508 |
+
+##### full view, branches, iteration 40 (4 per reward)
+
+| rooms | measure | untrained | sparse | distance | semantic | distance - semantic | p |
+|---|---|---|---|---|---|---|---|
+| conflict | semantic regret **(primary)** | 1.163 | 0.415 | 0.445 | 0.432 | +0.014 | 0.657 |
+| conflict | semantic-optimal games | 0.000 | 0.002 | 0.000 | 0.002 | -0.002 | 1.000 |
+| conflict | sparse-optimal games | 0.104 | 0.618 | 0.616 | 0.613 | +0.003 | 0.886 |
+| conflict | success | 0.139 | 0.818 | 0.790 | 0.804 | -0.014 | 0.629 |
+| agree | semantic regret | 0.914 | 0.147 | 0.149 | 0.169 | -0.020 | 0.543 |
+| agree | semantic-optimal games | 0.151 | 0.840 | 0.856 | 0.821 | +0.035 | 0.086 |
+| agree | sparse-optimal games | 0.151 | 0.847 | 0.861 | 0.830 | +0.031 | 0.086 |
+| agree | success | 0.170 | 0.870 | 0.868 | 0.854 | +0.014 | 0.686 |
+
+##### partial view, 5 + 5 runs, iteration 80
+
+| rooms | measure | untrained | sparse | distance | semantic | distance - semantic | p |
+|---|---|---|---|---|---|---|---|
+| conflict | semantic regret **(primary)** | 0.456 | - | 0.318 | 0.340 | -0.022 | 0.484 |
+| conflict | semantic-optimal games | 0.000 | - | 0.010 | 0.006 | +0.004 | 0.556 |
+| conflict | sparse-optimal games | 0.299 | - | 0.750 | 0.665 | +0.085 | 0.040 |
+| conflict | success | 0.819 | - | 0.899 | 0.885 | +0.014 | 0.563 |
+| agree | semantic regret | 0.404 | - | 0.114 | 0.121 | -0.007 | 0.690 |
+| agree | semantic-optimal games | 0.321 | - | 0.777 | 0.715 | +0.062 | 0.230 |
+| agree | sparse-optimal games | 0.321 | - | 0.779 | 0.715 | +0.064 | 0.167 |
+| agree | success | 0.698 | - | 0.909 | 0.902 | +0.008 | 0.714 |
+
+p: exact two-sided run-level permutation, not corrected. Only the primary rows were chosen in advance. Branch runs in one family share a start, so p there is only a rough guide.
+
+
+### Reward gap after accounting for task variables
+
+*Source: `results/residual_geometry_20261207/summary.md`*
+
+> **Read this first:** the visibility effect was found on these same runs, so the corrected p-values here do not make it a confirmed result.
+
+#### Reward gap after accounting for task variables
+
+Gap = same-reward minus cross-reward similarity of 5 + 5 runs; above 0 means the reward separates them.
+
+##### partial view
+
+| states compared | layer | mean similarity | gap | p | p over 4 layers |
+|---|---|---|---|---|---|
+| raw states | 13 | 0.987 | -0.001 | 0.857 | 1.000 |
+| raw states | 19 | 0.905 | -0.002 | 0.476 | 0.802 |
+| raw states | 24 | 0.799 | +0.075 | 0.016 | 0.048 |
+| raw states | 28 | 0.774 | +0.054 | 0.032 | 0.087 |
+| visibility removed | 13 | 0.979 | -0.001 | 0.778 | 0.992 |
+| visibility removed | 19 | 0.876 | -0.004 | 0.587 | 0.937 |
+| visibility removed | 24 | 0.785 | +0.004 | 0.302 | 0.635 |
+| visibility removed | 28 | 0.699 | +0.005 | 0.325 | 0.635 |
+| shuffled visibility removed (control) | 13 | 0.986 | -0.001 | 0.857 | 1.000 |
+| shuffled visibility removed (control) | 19 | 0.905 | -0.002 | 0.476 | 0.802 |
+| shuffled visibility removed (control) | 24 | 0.799 | +0.074 | 0.016 | 0.048 |
+| shuffled visibility removed (control) | 28 | 0.774 | +0.054 | 0.032 | 0.087 |
+| all task variables removed | 13 | 0.979 | -0.001 | 0.802 | 0.984 |
+| all task variables removed | 19 | 0.800 | -0.010 | 0.786 | 0.984 |
+| all task variables removed | 24 | 0.586 | -0.004 | 0.444 | 0.810 |
+| all task variables removed | 28 | 0.502 | +0.001 | 0.405 | 0.746 |
+| raw states, shared whitening | 13 | 0.976 | -0.000 | 0.516 | 0.841 |
+| raw states, shared whitening | 19 | 0.878 | +0.008 | 0.198 | 0.500 |
+| raw states, shared whitening | 24 | 0.769 | +0.105 | 0.016 | 0.024 |
+| raw states, shared whitening | 28 | 0.750 | +0.102 | 0.016 | 0.024 |
+| all removed, shared whitening | 13 | 0.966 | -0.001 | 0.571 | 0.937 |
+| all removed, shared whitening | 19 | 0.822 | -0.005 | 0.730 | 0.984 |
+| all removed, shared whitening | 24 | 0.628 | +0.008 | 0.270 | 0.683 |
+| all removed, shared whitening | 28 | 0.605 | +0.024 | 0.135 | 0.357 |
+| mean shift from the untrained model (cosine) | 13 | 0.289 | -0.036 | 0.595 | 0.825 |
+| mean shift from the untrained model (cosine) | 19 | 0.513 | +0.018 | 0.214 | 0.333 |
+| mean shift from the untrained model (cosine) | 24 | 0.493 | -0.019 | 0.532 | 0.762 |
+| mean shift from the untrained model (cosine) | 28 | 0.565 | -0.033 | 0.643 | 0.929 |
+
+Target visible vs out of view: distance between the two group centres, spread inside the groups, and their ratio
+
+| layer | measure | untrained | distance | semantic | difference | p (two-sided) |
+|---|---|---|---|---|---|---|
+| 13 | between | 2.38 | 2.38 | 2.36 | +0.02 | 0.595 |
+| 13 | within | 2.47 | 2.41 | 2.37 | +0.04 | 0.310 |
+| 13 | ratio | 0.96 | 0.99 | 1.00 | -0.01 | 0.714 |
+| 19 | between | 10.12 | 16.45 | 16.69 | -0.25 | 0.873 |
+| 19 | within | 8.12 | 10.74 | 11.43 | -0.68 | 0.579 |
+| 19 | ratio | 1.25 | 1.54 | 1.46 | +0.08 | 0.381 |
+| 24 | between | 39.83 | 83.07 | 60.42 | +22.66 | 0.032 |
+| 24 | within | 38.64 | 37.27 | 45.12 | -7.85 | 0.294 |
+| 24 | ratio | 1.03 | 2.32 | 1.37 | +0.95 | 0.016 |
+| 28 | between | 72.17 | 155.54 | 122.80 | +32.74 | 0.222 |
+| 28 | within | 69.47 | 66.34 | 85.66 | -19.32 | 0.310 |
+| 28 | ratio | 1.04 | 2.46 | 1.46 | +0.99 | 0.016 |
+
+##### full view
+
+| states compared | layer | mean similarity | gap | p | p over 4 layers |
+|---|---|---|---|---|---|
+| raw states | 13 | 0.972 | -0.001 | 0.651 | 0.937 |
+| raw states | 19 | 0.818 | -0.010 | 0.595 | 0.921 |
+| raw states | 24 | 0.814 | -0.021 | 1.000 | 1.000 |
+| raw states | 28 | 0.758 | -0.023 | 0.984 | 1.000 |
+| all task variables removed | 13 | 0.960 | -0.001 | 0.643 | 0.976 |
+| all task variables removed | 19 | 0.672 | -0.025 | 0.865 | 0.992 |
+| all task variables removed | 24 | 0.616 | -0.026 | 0.968 | 1.000 |
+| all task variables removed | 28 | 0.535 | -0.026 | 0.976 | 1.000 |
+| raw states, shared whitening | 13 | 0.949 | -0.002 | 0.730 | 0.968 |
+| raw states, shared whitening | 19 | 0.646 | -0.009 | 0.460 | 0.857 |
+| raw states, shared whitening | 24 | 0.739 | -0.027 | 0.984 | 1.000 |
+| raw states, shared whitening | 28 | 0.696 | -0.029 | 0.984 | 1.000 |
+| all removed, shared whitening | 13 | 0.931 | -0.003 | 0.690 | 0.944 |
+| all removed, shared whitening | 19 | 0.641 | -0.008 | 0.524 | 0.857 |
+| all removed, shared whitening | 24 | 0.599 | -0.025 | 0.952 | 1.000 |
+| all removed, shared whitening | 28 | 0.538 | -0.021 | 0.897 | 1.000 |
+| mean shift from the untrained model (cosine) | 13 | 0.270 | -0.043 | 0.714 | 0.905 |
+| mean shift from the untrained model (cosine) | 19 | 0.260 | -0.096 | 0.952 | 1.000 |
+| mean shift from the untrained model (cosine) | 24 | 0.391 | -0.036 | 0.429 | 0.643 |
+| mean shift from the untrained model (cosine) | 28 | 0.304 | -0.031 | 0.389 | 0.587 |
+
+
+
+### Shared failures and loops
+
+*Source: `results/shared_failures_20261207/summary.md`*
+
+#### Shared failures
+
+##### full view (iteration 32)
+
+| models | rooms solved by at least one | if failures were independent |
+|---|---|---|
+| 1 | 0.809 | 0.809 |
+| 2 | 0.842 | 0.964 |
+| 3 | 0.854 | 0.993 |
+| 5 | 0.865 | 1.000 |
+| 10 | 0.876 | 1.000 |
+
+- Two models with different rewards solve 0.843 of rooms between them, two with the same reward 0.842 (difference +0.0012, one-sided p = 0.246).
+
+Failed games: 477. Length of the repeating state cycle (0 = no cycle of length 8 or less repeated 4 times):
+
+| cycle length | share of failed games |
+|---|---|
+| 0 | 0.027 |
+| 1 | 0.606 |
+| 2 | 0.367 |
+
+- 6.7% of failed games face a target at some point.
+- Mean number of different states visited in a failed 49-step game: 4.7.
+
+##### partial view (iteration 80)
+
+| models | rooms solved by at least one | if failures were independent |
+|---|---|---|
+| 1 | 0.898 | 0.898 |
+| 2 | 0.939 | 0.990 |
+| 3 | 0.953 | 0.999 |
+| 5 | 0.965 | 1.000 |
+| 10 | 0.976 | 1.000 |
+
+- Two models with different rewards solve 0.939 of rooms between them, two with the same reward 0.940 (difference -0.0015, one-sided p = 0.738).
+
 

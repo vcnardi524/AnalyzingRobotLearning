@@ -483,6 +483,19 @@ def tabular():
     L.append("</details>\n")
 
 
+def followups2():
+    sec("D21", "Training signal, conflict rooms, residual geometry, shared failures")
+    sub("Both rewards scored on the same training games")
+    paste("results/reward_signal_20261207/summary.md", "cosine 1 = the two rewards would push the model the same way on these games. This compares signals on fixed games; "
+          "it does not predict what another reward would have trained. The two views use different advantage rules, so don't compare their cosines directly.")
+    sub("Rooms where the rewards want different solutions")
+    paste("results/reward_conflict_20261207/summary.md")
+    sub("Reward gap after accounting for task variables")
+    paste("results/residual_geometry_20261207/summary.md", "the visibility effect was found on these same runs, so the corrected p-values here do not make it a confirmed result.")
+    sub("Shared failures and loops")
+    paste("results/shared_failures_20261207/summary.md")
+
+
 def jobs():
     sec("D20", "Every job submitted through the launcher on styx")
     src("experiments/runs.tsv")
@@ -518,6 +531,7 @@ def main():
     geometry()
     tabular()
     jobs()
+    followups2()
     head = ["# Project reference: data appendix", "",
             "Every result table of the project, for looking numbers up. Start with [PROJECT_REFERENCE.md](PROJECT_REFERENCE.md), which explains what each one means and which to trust.", "",
             "**Generated** by `python -m analysis.project_reference` from the saved result files. Don't edit it by hand. Paths are relative to the repo; `results/` is on styx, not in git.", "",

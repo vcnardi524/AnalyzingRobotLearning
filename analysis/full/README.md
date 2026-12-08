@@ -83,6 +83,11 @@ Run names are fixed, because later stages read earlier stages' outputs by name:
 | `know_vs_do.py` | is "route blocked" / target direction in the representation, and does the policy act on it? |
 | `geometry_inputs.py` | inputs for `analysis/probe_geometry.py` on the 7B runs: links the finer time course, builds the partial-view states |
 | `geometry_tests.py` | statistics for probe geometry: run-level permutations with multiple-test correction, refit noise floor, base probes applied to trained models |
+| `reward_signal.py` | both rewards scored on every saved training game and passed through the training advantage code |
+| `reward_conflict.py` | exact optima of the 250 rooms (Sandra's solver) and whether models follow their own reward where the rewards disagree |
+| `residual_geometry.py` | reward gap after removing task variables fitted on other rooms; mean shifts; shared whitening |
+| `shared_failures.py` | rooms solved by any of k models; loop lengths |
+| `followup_figure.py` | `paper_reward_signal.png` from the four analyses above |
 | `paper_figures.py` | report and slide figures (`results/figures/paper_*.png`) |
 | `conclusive.py` | no-training checks: robustness of the visibility effect, drift control, whole-episode behavior, LoRA weight space |
 | `partial.py` | the same analyses for the partial-view runs (distance vs semantic, independent seeds): plan, behavior, CKA/RSA, classifier, probes, edits, patching stats, CKNNA, report |

@@ -14,7 +14,7 @@ The complete record of the CS291K project: what we did, every result we got (inc
 | What failed, and mistakes we corrected | [Part D](#part-d-what-failed-and-what-we-corrected) |
 | What can and can't be claimed | [Part E](#part-e-limits-and-safe-claims) |
 | Code, files, commands, people, timeline | [Part F](#part-f-code-files-and-history) |
-| Any single number, per run, layer or checkpoint | [Data appendix](PROJECT_REFERENCE_DATA.md) (sections D1–D20) |
+| Any single number, per run, layer or checkpoint | [Data appendix](PROJECT_REFERENCE_DATA.md) (sections D1–D21) |
 
 Words like *CKA*, *probe* and *permutation test* are explained in [Part B](#part-b-measurements-and-statistics).
 
@@ -46,7 +46,8 @@ Words like *CKA*, *probe* and *permutation test* are explained in [Part B](#part
 8. **The skill rests on two hints.** Delete each object's relative position from the prompt and success falls from 81% to 29%. Delete the "directly in front of you" line and it falls to 0.4%.
 9. **Known but not used.** "An object blocks the direct route" is readable inside the model, yet trained full-view models solve 5% of blocked rooms against 72% of open ones.
 10. **The partial view is the exception.** Late in training the distance runs give much more weight to "is the target in view?" (55% of the variance at layer 24, against 31% for semantic and 24% untrained).
-11. **A separate study without neural networks** (tabular Q-learning, by Sandra) shows the two rewards differ in theory too. Distance shaping keeps the optimal solution and speeds up learning. Semantic shaping can make a longer route optimal.
+11. **Why the reward matters so little.** We scored all 156,928 training games with both rewards. Whenever at least one attempt in a room succeeds, both rewards push the model almost the same way. They disagree when every attempt fails.
+12. **A separate study without neural networks** (tabular Q-learning, by Sandra) shows the two rewards differ in theory too. Distance shaping keeps the optimal solution and speeds up learning. Semantic shaping can make a longer route optimal.
 
 ![learning curves](../results/figures/paper_learning_curves.png)
 
@@ -94,6 +95,10 @@ Trust labels:
 | 27 | 1.5B model learns both views | 10% → 84–92% full; 22% → 74–84% partial | Reported | [C13](#c13-smaller-models-15b-and-3b) |
 | 28 | Distance shaping keeps the optimum, semantic doesn't | semantic changes it in 7–8 of 10 rooms | Reported (exact computation) | [C14](#c14-the-tabular-study-exact-optima-and-q-learning) |
 | 29 | Distance shaping speeds up Q-learning | 83.8% vs 72.1% success at 50k steps | Reported | [C14](#c14-the-tabular-study-exact-optima-and-q-learning) |
+| 30 | On the same games, the two rewards send similar training signals when any attempt succeeds | cosine 0.91–0.98 full, 0.90–0.97 partial; 0.03 / 0.24 when all 8 fail | Solid | [C15](#c15-why-does-the-reward-matter-so-little) |
+| 31 | Models don't follow their own reward where the rewards disagree | 144 conflict rooms; semantic regret p = 0.29 / 0.66 / 0.48 | Null | [C15](#c15-why-does-the-reward-matter-so-little) |
+| 32 | The partial-view gap is a stretched "target in view?" split | gap +0.075 → +0.004 once removed, fitted on other rooms | Exploratory | [C15](#c15-why-does-the-reward-matter-so-little) |
+| 33 | Ten models solve little more than one | 81% → 88% of rooms full view; independent failures would give 100% | Solid | [C15](#c15-why-does-the-reward-matter-so-little) |
 
 ## 3.2 Evidence that the results are real
 
@@ -586,7 +591,7 @@ Data: [D13](PROJECT_REFERENCE_DATA.md#d13), [D14](PROJECT_REFERENCE_DATA.md#d14)
 | 24 | 0.841 | 0.766 | **+0.075** | **0.016** |
 | 28 | 0.804 | 0.750 | **+0.054** | **0.032** |
 
-With a simple correction for four layers, the smallest p becomes 0.063. So this is suggestive, not established.
+Correcting for the four layers gives 0.063 (Bonferroni) or 0.048 (max statistic, [C15](#c15-why-does-the-reward-matter-so-little)), so it is borderline. We also chose to study it after looking.
 
 **Over training:** no gap up to iteration 32 (p ≥ 0.16), then +0.065, +0.069 and +0.075 at iterations 48, 64 and 80 (p = 0.048, 0.032, 0.016). These three are the same runs, so they are not independent confirmations.
 
@@ -735,6 +740,85 @@ These runs differ from the 7B ones in three settings, each chosen after a failed
 
 Read on that branch: `docs/final_findings.md`, `docs/general_theory.md`, `docs/combined_research_report.md`. Data: [D19](PROJECT_REFERENCE_DATA.md#d19).
 
+## C15. Why does the reward matter so little?
+
+Four analyses on saved data, run on Dec 7 after an AI-written review of this document suggested them. The main measures were fixed in the code before we saw results. No new training and no GPU.
+
+![reward signal](../results/figures/paper_reward_signal.png)
+
+### The optimizer sees similar signals
+GRPO doesn't use rewards directly. It uses *advantages*: how much better a game (or step) did than the others in its group. So we replayed all 156,928 training games of the 42 real runs, scored each with both rewards, and passed both through the training code. The replay reproduces the logged rewards and advantage statistics exactly (difference 0).
+
+| Comparison, mean over runs | Full view | Partial view |
+|---|---|---|
+| Raw shaping reward per step, correlation | 0.38 | 0.42 |
+| **Advantages, distance vs semantic, cosine** | **0.65** | **0.85** |
+| Advantages, semantic vs sparse, cosine | 0.89 | 0.90 |
+| Same preferred action in a state (chance 0.46–0.48) | 92% | 94% |
+| Control: semantic advantages shuffled within the group, cosine | 0.05 | 0.11 |
+
+Where they agree depends on how the 8 attempts in a room went:
+
+| Attempts in the room | Full: cosine | Full: share of groups | Partial: cosine | Partial: share of groups |
+|---|---|---|---|---|
+| all won | 0.98 | 71% | 0.90 | 70% |
+| some won | 0.91 | 10% | 0.97 | 23% |
+| **all lost** | **0.03** | 19% | **0.24** | 7% |
+
+- **Plain meaning:** once the model sometimes succeeds, "who won, and how fast?" dominates, and both rewards agree on that. They give unrelated advice only when nobody succeeds.
+- **The disagreement isn't negligible in the full view.** All-lost groups carry 52% of distance's squared advantage and 22% of semantic's. So the full-view models *do* receive partly different signals and still end up alike.
+- **It doesn't explain the partial-view effect.** There the two signals are more alike, yet the representations separate. The views use different advantage rules, so their cosines aren't directly comparable.
+- **4× shaping barely changes it** (cosine 0.63 full, 0.81 partial), because advantages are rescaled within each group.
+- **Limit:** this compares signals on fixed games. With another reward the model would have played other games.
+
+### Where the rewards want different routes, the models don't follow their own
+Sandra's exact solver, applied to our 250 test rooms (undiscounted; it reproduces the published result for rooms 0–9):
+- **Distance:** the best solutions equal the sparse-optimal ones in 250 of 250 rooms.
+- **Semantic:** in **144 of 250 rooms** the best solution is a detour, 6.2 actions longer on average.
+
+In those 144 conflict rooms:
+
+| | Trained with distance | Trained with semantic | p |
+|---|---|---|---|
+| Full view: semantic return lost vs the optimum (primary) | 0.472 | 0.444 | 0.29 |
+| Branches: same | 0.445 | 0.432 | 0.66 |
+| Partial view: same | 0.318 | 0.340 | 0.48 |
+| Full view: games that are semantic-optimal | 0% | 0.3% | 0.44 |
+| Full view: games that take a shortest route | 59% | 61% | 0.53 |
+| Partial view: games that are semantic-optimal | 1.0% | 0.6% | 0.56 |
+| Partial view: games that take a shortest route | 75% | 67% | 0.040 (secondary, uncorrected) |
+
+**Semantic-trained models almost never play the semantic optimum.** They take the short route, like distance-trained ones.
+
+### The partial-view gap is a stretched "target in view?" split
+We fitted the effect of known task variables on one set of rooms and removed it from the states of other rooms.
+
+| Reward gap, partial view | Layer 24 | Layer 28 |
+|---|---|---|
+| Raw states | +0.075 (p = 0.016; 0.048 over 4 layers) | +0.054 (0.032; 0.087) |
+| "Target in view?" removed | +0.004 (0.30) | +0.005 (0.33) |
+| Shuffled "target in view?" removed (control) | +0.074 (0.016) | +0.054 (0.032) |
+| All task variables removed (also distance, object in front, blocked) | −0.004 (0.44) | +0.001 (0.41) |
+
+- **What changes** is how far apart "target visible" and "target hidden" states sit, relative to the spread inside each kind. At layer 24 that ratio is 1.03 untrained, 2.32 after distance and 1.37 after semantic training (p = 0.016).
+- **The constant shift that CKA can't see** shows no reward effect in either view (p ≥ 0.21 at every layer).
+- **Full view:** no gap in any version.
+- **Still exploratory.** Using other rooms protects against overfitting to states, but these are the same 10 runs in which we found the effect.
+
+### More models don't help much, and failures are tiny loops
+
+| Rooms solved by at least one of | 1 model | 2 | 5 | 10 | 10, if failures were independent |
+|---|---|---|---|---|---|
+| Full view | 81% | 84% | 87% | 88% | 100% |
+| Partial view | 90% | 94% | 97% | 98% | 100% |
+
+- **Mixing rewards doesn't add variety:** a distance and a semantic model solve 84.3% together, and two with the same reward 84.2% (p = 0.25). Partial view: 93.9% vs 94.0% (p = 0.74).
+- **Full-view failures are very short loops.** In 61% of the 477 failed games the model ends up repeating an action that changes nothing, and in 37% it alternates between two states. A failed 49-step game visits only 4.7 different states on average, and only 6.7% ever face a target.
+
+**Suggested but not run,** because they need a GPU and other people's jobs held them: changing one action in a loop to see if the model recovers, prompts whose hints contradict the coordinates, and action confidence around training collapses.
+
+Data: [D21](PROJECT_REFERENCE_DATA.md#d21).
+
 ---
 
 # Part D: what failed, and what we corrected
@@ -837,7 +921,7 @@ Read on that branch: `docs/final_findings.md`, `docs/general_theory.md`, `docs/c
 | [analysis/full/](../analysis/full/README.md) | the runbook, partial view, time course, steering, games, hints |
 | [analysis/project_reference.py](../analysis/project_reference.py) | builds the data appendix |
 | [experiments/](../experiments/) | one JSON file per experiment, each with notes |
-| [tests/](../tests/) | 201 tests, CPU only |
+| [tests/](../tests/) | 204 tests, CPU only |
 | [results/figures/](../results/figures/) | all summary graphs (in git) |
 | `results/` (the rest) | raw results, on styx only: training runs, hidden states, reports |
 | [report/main.tex](../report/main.tex) | the report template |
@@ -857,6 +941,7 @@ Read on that branch: `docs/final_findings.md`, `docs/general_theory.md`, `docs/c
 | C10 | `representation_analysis_partial5`, `representation_timecourse`, `representation_analysis_{steer,stitch}` | `results/representation_*/` | [D10](PROJECT_REFERENCE_DATA.md#d10)–[D15](PROJECT_REFERENCE_DATA.md#d15) |
 | C11 | `probing_fine`, `probe_geometry_7b`, `probe_geometry_7b_fine` | `results/probe_geometry_7b*/` | [D17](PROJECT_REFERENCE_DATA.md#d17) |
 | C12 | `cka_matrix_7b` | `results/cka_matrix_7b_v2/` | [D18](PROJECT_REFERENCE_DATA.md#d18) |
+| C15 | `analysis/full/{reward_signal,reward_conflict,residual_geometry,shared_failures}.py` (run directly, CPU) | `results/{reward_signal,reward_conflict,residual_geometry,shared_failures}_20261207/` | [D21](PROJECT_REFERENCE_DATA.md#d21) |
 | C13 | `pickupdist_{1p5b,3b}_grpo`, `*_1p5b*` | on pod | – |
 | C14 | branch `sandra` | that branch's `artifacts/` | [D19](PROJECT_REFERENCE_DATA.md#d19) |
 
