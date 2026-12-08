@@ -11,6 +11,7 @@
     "gpu_memory_utilization": 0.85
   },
   "env": {
+    "answer_example": "move_forward",
     "id": "BabyAI-PickupDist-v0",
     "obs_format": "text",
     "history_format": "pairs",

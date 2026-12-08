@@ -401,6 +401,9 @@ iterations the finer run repeats.
 
 ![probe rotation](../results/figures/paper_probe_rotation.png)
 
+Summary graphs of all four runs: [results/figures/probe_geometry_7b/](../results/figures/probe_geometry_7b/). The 1,336 PCA pictures (about
+700 MB) stay on styx.
+
 **Old probe vs refitted probe, layer 24** (mean of 10 runs, held-out rooms; R² for distance, otherwise accuracy averaged over class pairs):
 
 | concept | guessing | untrained model | full view, it. 32: old probe / refitted | partial view: untrained | partial view, it. 80: old probe / refitted |

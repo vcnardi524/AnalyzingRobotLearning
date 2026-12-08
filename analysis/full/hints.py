@@ -58,7 +58,7 @@ def run(args):
 
     sel = json.load(open(os.path.join(args.root, "frozen_inputs", "selection.json")))
     ck = {c["checkpoint_id"]: c for c in sel["checkpoints"]}
-    env = EnvConfig(id="BabyAI-PickupDist-v0", obs_format="full_text", history_format="none", max_steps=49,
+    env = EnvConfig(id="BabyAI-PickupDist-v0", answer_example="move_forward", obs_format="full_text", history_format="none", max_steps=49,
                     allowed_actions=["TURN_LEFT", "TURN_RIGHT", "MOVE_FORWARD", "PICKUP", "DROP"])
     grpo = GRPOConfig(eval_seeds="1000-1249", lora_rank=64, vllm_gpu_memory_utilization=0.85)
     policy = HintPolicy(ModelConfig(id="Qwen/Qwen2.5-7B-Instruct", backend="vllm", dtype="bfloat16", max_model_len=2048), grpo, seed=0)

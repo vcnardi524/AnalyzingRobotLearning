@@ -65,7 +65,9 @@ def model_table(root: str, tags: list[str], iterations: str = "all") -> list[dic
 
 
 def all_pairs_cka(hidden: list[np.ndarray], device: str = "cpu") -> np.ndarray:
-    """hidden: M arrays (N, L, H). Returns (L, M, M) linear CKA (Kornblith et al. 2019; = analysis.probes.linear_cka)."""
+    """hidden: M arrays (N, L, H). Returns (L, M, M) linear CKA (Kornblith et al. 2019; = analysis.probes.linear_cka).
+    NaN where a layer does not vary over the states: CKA is undefined there. That is layer 0 when every prompt ends in
+    the same token (the embedding of the last token is then constant)."""
     import torch
 
     M, (N, L, _) = len(hidden), hidden[0].shape
@@ -124,12 +126,15 @@ def group_means(res: dict, thr: float) -> dict:
     a, b = g[iu[0]], g[iu[1]]
     masks = {"hh": (a == "hi") & (b == "hi"), "ll": (a == "lo") & (b == "lo"),
              "hl": ((a == "hi") & (b == "lo")) | ((a == "lo") & (b == "hi"))}
+    def stat(f, x):  # None for a layer where CKA is undefined
+        return round(float(f(x)), 4) if len(x) and np.isfinite(x).all() else None
+
     out = {"threshold": thr, "n_hi": int((g == "hi").sum()), "n_lo": int((g == "lo").sum()),
            "hi_models": [m["label"] for m, x in zip(res["models"], g) if x == "hi"]}
     for k, mk in masks.items():
         out[k] = {"n_pairs": int(mk.sum()),
-                  "mean": [round(float(C[layer][iu][mk].mean()), 4) if mk.any() else None for layer in range(len(C))],
-                  "sd": [round(float(C[layer][iu][mk].std()), 4) if mk.any() else None for layer in range(len(C))]}
+                  "mean": [stat(np.mean, C[layer][iu][mk]) for layer in range(len(C))],
+                  "sd": [stat(np.std, C[layer][iu][mk]) for layer in range(len(C))]}
     return out
 
 
@@ -148,7 +153,7 @@ def write_groups(res: dict, out: str, thr: float) -> list[str]:
     fig, ax = plt.subplots(figsize=(8, 3.6))
     for k in ("hh", "ll", "hl"):
         if g[k]["n_pairs"]:
-            ax.plot(g[k]["mean"], color=colors[k], lw=2, label=f"{names[k]} ({g[k]['n_pairs']} pairs)")
+            ax.plot(np.array(g[k]["mean"], dtype=float), color=colors[k], lw=2, label=f"{names[k]} ({g[k]['n_pairs']} pairs)")
     ax.set_xlabel("layer (0 = embeddings)")
     ax.set_ylabel("mean linear CKA")
     ax.grid(alpha=0.3)
@@ -191,7 +196,7 @@ def write_pngs(res: dict, out: str, layers: list[int], thr: float = 0.8) -> list
     order = order_by_success(models)
     C = np.array(res["cka"])
     off = C[:, ~np.eye(len(models), dtype=bool)]
-    vmin = float(np.floor(off.min() * 20) / 20)
+    vmin = float(np.floor(np.nanmin(off) * 20) / 20)
     strip = {"base": "#8c8b86", "distance": "#00b894", "semantic": "#f47230"}
     paths = []
     from matplotlib.colors import ListedColormap

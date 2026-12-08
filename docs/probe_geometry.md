@@ -122,3 +122,29 @@ Layers are kept separate, not averaged.
   similar to each other for that reason alone.
 - Each group mixes pairs from the same run (for example iterations 64 and 80 of one seed) with pairs from
   different runs. The grouped ordering and the hover readout separate the two.
+
+### 7B full view (`experiments/cka_matrix_7b.json`)
+
+```bash
+python -m analysis.cka_inputs_7b          # links the saved 7B hidden states into results/probing_7b_all
+./run.sh cka_matrix_7b --tag v2           # CPU, about 11 minutes
+```
+
+The graphs and the page are in [results/figures/cka_matrix_7b/](../results/figures/cka_matrix_7b/); everything else is in
+`results/cka_matrix_7b_v2/full/` on styx. There are 89 models, which is base plus 88 checkpoints of 5 distance and 5 semantic
+runs. Iterations 1–32 exist for every run; late checkpoints only for seeds 0 and 4 (80), 1 (64) and 3 (48). Ignore the figures in
+`results/cka_matrix_7b/`: they were drawn before the layer-0 fix below.
+
+Mean CKA between different models (21 models at or above 80% success, 68 below):
+
+| layer | both ≥ 80% | both < 80% | one of each |
+|---|---|---|---|
+| 14 | 0.948 | 0.953 | 0.949 |
+| 21 | 0.872 | 0.854 | 0.788 |
+| 28 | 0.759 | 0.729 | 0.666 |
+
+Success and training time go together here (most models below 80% are early checkpoints), so this table alone does not show
+that skill makes models similar.
+
+**Layer 0 is undefined.** Every prompt ends in the same token, so its embedding does not vary over the states and CKA is 0/0. The matrix
+holds NaN there, the page draws it grey, and the group means leave it out. Before this was handled, it made every static matrix one colour.

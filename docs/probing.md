@@ -133,7 +133,7 @@ Figures: `probes_by_layer_iter80.png`, `probes_by_layer_iter12.png`, `probes_ove
 - **But both models learned it about equally.** The semantic reward did not make this binding *stronger* than the distance reward did.
 - `target_closer` is already high in base (0.91), and `target_type` is noisy (207 test states); neither moves much.
 
-### 3.2 Significance: differences at iteration 80 (band 19–28, 95% cluster-bootstrap CI over 98–100 test rooms)
+### 3.2 Significance: differences at iteration 80 (band 19–28, 95% cluster-bootstrap CI over the 50 test rooms; 21 for `target_type`, 17 for `target_color`)
 | Concept | distance − base | semantic − base | **distance − semantic** |
 |---|---|---|---|
 | **target_dir** (spatial) | **+0.074 [+0.050, +0.097]** | +0.007 [−0.020, +0.034] | **+0.067 [+0.042, +0.090]** |
@@ -273,7 +273,7 @@ For each design: pairwise similarity from three angles (CKA; RSA = which states 
 
 The reward changes the representation no more than re-rolling the sampling does. Probe-score effects: 0 of 18 tests significant. **Behavior:** sparse branches reach 76–92% eval and dense ones 76–88%. Dense shaping isn't needed for this task.
 
-**Noise floor (identical-config reruns of seed 2):** the first rollouts are identical to the originals, but the runs diverge after one update (§9). The semantic rerun collapsed and never recovered (0% eval), so the noise-floor similarity numbers in REPORT.md include a broken policy and **should not be used as a noise floor**. The distance pair (CKA about 0.84 at iteration 32, just after it recovered) is the usable one.
+**Noise floor (identical-config reruns of seed 2):** the first rollouts are identical to the originals, but the runs diverge after one update (§9). The semantic rerun collapsed and never recovered (0% eval), so the noise-floor similarity numbers in REPORT.md include a broken policy and **should not be used as a noise floor**. The distance pair (CKA 0.91 at layer 24, iteration 32, just after it recovered) is the usable one. *(Corrected 2026-12-07: this said 0.84, which is the average with the broken semantic pair.)*
 
 ## 9. Why runs differ so much: early training instability
 Identical configs produce identical iteration-1 rollouts: success 0.406 in the original and the rerun, near-identical loss. The **first update** then sometimes destroys the PICKUP action:
@@ -285,7 +285,7 @@ Identical configs produce identical iteration-1 rollouts: success 0.406 in the o
 | semantic_strong_seed2 | 0.41 → **0.00** (iteration 3) | 0 | recovered (final 88%) |
 | semantic_seed2 (original) | 0.41 → 0.06 (iteration 4) | 4 | recovered by iteration 8 |
 | most other main runs | dip at iterations 2–4 | 17–49 | recovered |
-| **all 12 branch runs** (warm-started) | never below 0.62 | ≥ 41 | stable |
+| **all 12 branch runs** (warm-started) | worst iteration of each run: 0.34–0.63 | ≥ 22 | dips, but none collapses |
 
 - Most of the run-to-run variance in §4 comes from **different paths through this fragile early phase**: how close each run comes to forgetting PICKUP, and how it relearns it.
 - **Warm-starting removes it.** Branch runs are far more alike than main runs (CKA about 0.90 vs about 0.75), and even then the reward adds nothing beyond sampling noise.
@@ -294,7 +294,7 @@ Identical configs produce identical iteration-1 rollouts: success 0.406 in the o
 ## 10. Caveats
 - **Scope:** one task (PickupDist), one model (Qwen2.5-7B with LoRA), the decision-token representation, and these reward families. "No consistent reward effect" means no effect larger than run-to-run variation was detected. Small effects (a few probe points) can't be excluded.
 - **Within-pair CIs vs run variation:** the cluster-bootstrap CIs in §3–4 cover probe-test noise within one pair of models, not run-to-run variation. The run-level tests in §7–8 are the ones that address the reward question.
-- **Invalid outputs were trained on.** All 28 runs here used `invalid_attempts: episode_advantage`, the default at the time: unparseable outputs got the step's advantage, which can reinforce them in successful episodes. The default is now `drop` (see Victor's 2026-11-20 change). Invalid outputs were about 1% of attempts, so the conclusions are unlikely to change. The experiment files pin the old value so they reproduce these runs exactly.
+- **Invalid outputs were trained on.** All 28 runs here used `invalid_attempts: episode_advantage`, the default at the time: unparseable outputs got the step's advantage, which can reinforce them in successful episodes. The default is now `drop` (see Victor's 2026-11-20 change). Averaged over training, invalid outputs were 0.2–42% of attempts per run (main runs: 7 of 10 below 10%; `semantic_seed4` 42%, `distance_seed3` 15%, `semantic` 12%). *(Corrected 2026-12-07: this said "about 1%".)* So malformed outputs are a real source of differences between runs, although they do not track the reward consistently. The experiment files pin the old value so they reproduce these runs exactly.
 - **Linear decodability isn't usage.** A probe shows that information is linearly present, not that the policy relies on it. Causal tests (ablating or steering along probe directions) are a later step.
 - **Late checkpoints are post-convergence.** Training success plateaued around iteration 24–32, so the final checkpoints (80 / 64) reflect drift after convergence as well as learning. Final policies also differ in quality (72–88%).
 - **The text observation gives relative offsets** ("2 steps ahead, 1 step to your left"). So `target_dir` is partly computable from surface text: the model has to find the nearest target and read its offset.

@@ -108,13 +108,14 @@ def partial_obs(env: ShapedEnv):
 
 
 def render_messages(env: ShapedEnv) -> list[dict]:
+    # answer_example: the prompt (v6) the 7B models were trained on; the default has been "neutral" since v7
     u = env.u
     if PROMPT_FORMAT == "partial_text":
         return build_messages(u.mission, encode(partial_obs(env), "text"), [], 0, ACTIONS, False, history_len=4,
-                              obs_format="text", history_format="pairs")
+                              obs_format="text", history_format="pairs", answer_example="move_forward")
     obs = env._obs({"mission": u.mission})
     return build_messages(u.mission, encode(obs, "full_text"), [], 0, ACTIONS, False,
-                          obs_format="full_text", history_format="none")
+                          obs_format="full_text", history_format="none", answer_example="move_forward")
 
 
 def messages_sha(messages: list[dict]) -> str:

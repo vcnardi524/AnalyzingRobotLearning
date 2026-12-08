@@ -310,7 +310,7 @@ def run_behavior(args):
 
     sel = json.load(open(args.selection))
     e = sel.get("env", {"obs_format": "full_text", "history_format": "none", "history_len": None})
-    env = EnvConfig(id="BabyAI-PickupDist-v0", obs_format=e["obs_format"], history_format=e["history_format"],
+    env = EnvConfig(id="BabyAI-PickupDist-v0", answer_example="move_forward", obs_format=e["obs_format"], history_format=e["history_format"],
                     history_len=e.get("history_len"), max_steps=49, allowed_actions=list(ACTIONS))
     grpo = GRPOConfig(eval_seeds="1000-1249", lora_rank=64, vllm_gpu_memory_utilization=args.gpu_mem)
     model_cfg = ModelConfig(id=MODEL_ID, backend="vllm", dtype="bfloat16",

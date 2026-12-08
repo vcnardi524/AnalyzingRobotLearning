@@ -19,6 +19,8 @@ represent an obstacle without acting on it. The report template is
 - **Scale:** 28 full-view training runs (below) plus 10 partial-view runs (5 seeds per reward). Full view: 5 seeds per reward, a 4× stronger contrast, a controlled branching design, and identical-config reruns.
 - **Analysis:** hidden states of every model probed on the same 2,445 game states.
 
+**Everything in one place:** [docs/PROJECT_REFERENCE.md](docs/PROJECT_REFERENCE.md) has every result, from a 30-second answer to per-run numbers, and how far to trust each.
+
 Details: [docs/pickupdist_grpo.md](docs/pickupdist_grpo.md) (training) · [docs/probing.md](docs/probing.md) (representations) · `results/report/REPORT.md` (auto-generated report, on styx).
 
 The same analyses on the 1.5B runs (full view: distance vs semantic; partial view: trained vs base, with trajectory probe states): [docs/probing_1p5b.md](docs/probing_1p5b.md).
@@ -135,7 +137,28 @@ model's top 8 of 3,584 directions.
 
 ![probe rotation](results/figures/paper_probe_rotation.png)
 
-Details: [docs/representation_analysis.md](docs/representation_analysis.md).
+All summary graphs: [results/figures/probe_geometry_7b/](results/figures/probe_geometry_7b/).
+
+**13. All-pairs similarity of 89 full-view models** (base plus 88 checkpoints; Victor's CKA matrix, [docs/probe_geometry.md](docs/probe_geometry.md)).
+Models are nearly identical up to about layer 13 and differ more after that. At layer 21, pairs on the same side of 80% success are more
+alike (0.87 when both are at or above it, 0.85 when both are below) than mixed pairs (0.79). Most models below 80% are early checkpoints, so
+this does not separate skill from training time. Download [cka_matrix.html](results/figures/cka_matrix_7b/cka_matrix.html) and open it in a
+browser for a layer slider.
+
+![mean CKA by success group](results/figures/cka_matrix_7b/groups_thr80.png)
+![CKA matrix, layer 21](results/figures/cka_matrix_7b/cka_matrix_L21.png)
+
+**14. Why the reward matters so little (follow-up on saved data).**
+- **Similar training signals.** We scored all 156,928 training games with both rewards. When at least one of the 8 attempts in a room succeeds, the
+  two rewards' advantages almost agree (cosine 0.90–0.98). They are nearly unrelated when all attempts fail (0.03 full view, 0.24 partial).
+- **Not followed where it matters.** In 144 of 250 test rooms the semantic reward's best route is a detour. Semantic-trained models play it in under 1% of
+  games and don't differ from distance-trained ones (p = 0.29 full view, 0.48 partial).
+- **The partial-view gap (finding 10)** disappears when "is the target in view?" is removed, with the removal fitted on other rooms (+0.075 → +0.004).
+- **Same failures.** Ten full-view models together solve 88% of rooms, one alone 81%.
+
+![reward signal](results/figures/paper_reward_signal.png)
+
+Details: [docs/representation_analysis.md](docs/representation_analysis.md) and, for finding 14, [docs/PROJECT_REFERENCE.md](docs/PROJECT_REFERENCE.md) (C15).
 
 **Caveats:**
 - One task, one base model, LoRA only, one token position, 5 seeds per condition.
