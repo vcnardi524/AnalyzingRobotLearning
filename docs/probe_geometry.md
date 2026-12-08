@@ -110,7 +110,7 @@ Layers are kept separate, not averaged.
 
 | file | contents |
 |---|---|
-| `cka_matrix.html` | self-contained page, opens in any browser: a **layer slider**, ordering by success or grouped (reward → seed → iteration), hover readout of every cell, colour range shared by all layers or fitted to the shown layer, CSV export of the shown layer, and an adjustable success threshold |
+| `cka_matrix.html` | self-contained page, opens in any browser: a **layer slider**, ordering by success or grouped (reward → seed → iteration), hover readout of every cell, fixed colour scale from 0 (red) through gray (0.5) to 1 (blue), CSV export of the shown layer, and an adjustable success threshold |
 | `groups_thr80.json` / `.png` | per layer, the mean (and SD) CKA over pairs of different models: both ≥ 80% success, both < 80%, and one of each; never a model with itself. The page shows the same numbers for the shown layer and a chart across layers, and recomputes them for any threshold |
 | `cka_matrix.json` | every model (run, reward, iteration, success) and `cka[layer][i][j]` |
 | `cka_matrix_L<layer>.png` | static versions for a few layers |
