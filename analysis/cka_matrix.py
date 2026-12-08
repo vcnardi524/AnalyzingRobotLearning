@@ -13,8 +13,8 @@ so it appears once; its success is the mean of the runs' iteration-0 evals.
 Writes:
   cka_matrix.json   models (tag, reward, seed, iteration, success, label) and cka[layer][i][j]
   cka_matrix.html   self-contained page: one square matrix (rows = columns = models), a slider over the layers,
-                    ordering by benchmark success or grouped (reward -> seed -> iteration), hover readout of
-                    every cell, fixed colour scale 0 (red) -> 1 (blue), CSV export
+                    ordering by benchmark success, by iteration, or grouped (reward -> seed -> iteration), hover readout of
+                    every cell, red -> blue colour scale (fixed 0-1, or from the lowest value up), CSV export
   cka_matrix_L<layer>.png   static versions for a few layers (ordered by success)
   groups_thr<T>.json / .png per layer, the mean CKA over pairs of DIFFERENT models: both >= T% success, both < T%,
                     and one of each (--threshold, default 80; the page recomputes it for any threshold)

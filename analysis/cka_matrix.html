@@ -84,7 +84,13 @@ svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; }
     </div>
     <fieldset><legend>Order</legend>
       <label><input type="radio" name="order" value="success" checked> by benchmark success</label>
+      <label><input type="radio" name="order" value="iteration"> by iteration (→ reward → seed)</label>
       <label><input type="radio" name="order" value="grouped"> reward → seed → iteration</label>
+    </fieldset>
+    <fieldset><legend>Colour range</legend>
+      <label><input type="radio" name="range" value="fixed" checked> fixed 0–1</label>
+      <label><input type="radio" name="range" value="shared"> lowest value of any layer – 1</label>
+      <label><input type="radio" name="range" value="layer"> fitted to this layer</label>
     </fieldset>
     <div><label for="thr">Success threshold</label> <input id="thr" type="number" min="1" max="100" step="1" value="80"> %</div>
   </div>
@@ -98,7 +104,7 @@ svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; }
   <div class="card">
     <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 8px;">
       <div class="legend-row" id="rewardLegend"></div>
-      <div class="scale"><span>0</span><canvas id="scaleBar" width="160" height="10"></canvas><span>1</span>
+      <div class="scale"><span id="scaleMin">0.00</span><canvas id="scaleBar" width="160" height="10"></canvas><span>1.00</span>
         <span>linear CKA</span> <button id="csv">Download this layer (CSV)</button></div>
     </div>
     <canvas id="matrix" tabindex="0" aria-label="CKA matrix: use the arrow keys to move between cells"></canvas>
@@ -111,7 +117,7 @@ svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; }
 const D = /*__DATA__*/null;
 const M = D.models.length, L = D.n_layers;
 const $ = (id) => document.getElementById(id);
-const state = { layer: L - 1, order: "success", thr: 0.8, cursor: null };
+const state = { layer: L - 1, order: "success", range: "fixed", thr: 0.8, cursor: null };
 const css = (name) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
 
 // ---------------------------------------------------------------- colour scale
@@ -127,6 +133,19 @@ function colorAt(t, ramp) {
   const i = Math.min(ramp.length - 2, Math.floor(t)), f = t - i;
   const c = ramp[i].map((v, k) => Math.round(v + f * (ramp[i + 1][k] - v)));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+function offDiagMin(layer) {  // NaN cells (undefined CKA) are skipped
+  let m = 1;
+  const C = D.cka[layer];
+  for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) if (i !== j && C[i][j] < m) m = C[i][j];
+  return m;
+}
+const sharedMin = Math.floor(Math.min(...Array.from({ length: L }, (_, l) => offDiagMin(l))) * 20) / 20;
+function rangeLo() {  // bottom of the colour scale; the top is always 1
+  if (state.range === "shared") return sharedMin;
+  if (state.range === "layer") return Math.floor(offDiagMin(state.layer) * 100) / 100;
+  return 0;
 }
 
 // ---------------------------------------------------------------- groups by success
@@ -153,7 +172,15 @@ function groupMeans(thr) {
 // ---------------------------------------------------------------- matrix
 const cv = $("matrix"), ctx = cv.getContext("2d");
 let geo = null;
-function order() { return state.order === "success" ? D.order_success : D.order_grouped; }
+const rewardRank = (r) => (r === "base" ? 0 : r === "distance" ? 1 : r === "semantic" ? 2 : 3);
+const orderIteration = Array.from({ length: M }, (_, i) => i).sort((i, j) => {
+  const a = D.models[i], b = D.models[j];
+  return a.iteration - b.iteration || rewardRank(a.reward) - rewardRank(b.reward) ||
+    a.reward.localeCompare(b.reward) || String(a.seed).localeCompare(String(b.seed));
+});
+function order() {
+  return state.order === "success" ? D.order_success : state.order === "iteration" ? orderIteration : D.order_grouped;
+}
 function rewardColor(r) {
   return css(r === "base" ? "--reward-base" : r === "distance" ? "--reward-distance" :
              r === "semantic" ? "--reward-semantic" : "--reward-other");
@@ -168,17 +195,18 @@ function drawMatrix() {
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = css("--surface-1"); ctx.fillRect(0, 0, W, H);
-  const ramp = rampColors(), gap = cell >= 8 ? 1 : 0;
+  const ramp = rampColors(), gap = cell >= 8 ? 1 : 0, lo = rangeLo(), span = Math.max(1e-6, 1 - lo);
   for (let a = 0; a < M; a++) for (let b = 0; b < M; b++) {
-    ctx.fillStyle = colorAt(C[ord[a]][ord[b]], ramp)  /* fixed scale: 0 -> 1 */;
+    ctx.fillStyle = colorAt((C[ord[a]][ord[b]] - lo) / span, ramp);
     ctx.fillRect(lw + b * cell, lw + a * cell, cell - gap, cell - gap);
   }
-  // group separators (grouped order) / success threshold (success order)
+  // separators: runs (grouped order), iterations (iteration order); success threshold (success order)
   ctx.strokeStyle = css("--surface-1"); ctx.lineWidth = 2;
   const seps = [];
   for (let a = 1; a < M; a++) {
     const p = D.models[ord[a - 1]], q = D.models[ord[a]];
     if (state.order === "grouped" ? (p.reward !== q.reward || p.seed !== q.seed) :
+        state.order === "iteration" ? p.iteration !== q.iteration :
         (p.success != null && q.success != null && p.success < state.thr - 1e-9 && q.success >= state.thr - 1e-9)) seps.push(a);
   }
   for (const a of seps) {
@@ -210,6 +238,7 @@ function drawMatrix() {
   // colour legend
   const sb = $("scaleBar"), sctx = sb.getContext("2d");
   for (let x = 0; x < sb.width; x++) { sctx.fillStyle = colorAt(x / (sb.width - 1), ramp); sctx.fillRect(x, 0, 1, sb.height); }
+  $("scaleMin").textContent = lo.toFixed(2);
 }
 
 function showTip(a, b, clientX, clientY) {
@@ -353,7 +382,8 @@ function init() {
     `every reward and training seed (${D.tags.join(", ")}). Success = greedy success on 50 unseen rooms at that checkpoint.`;
   $("note").textContent = "Success is measured on 50 episodes (about ±6–7 points), so neighbours in the success order " +
     "are often tied. In the success order the dashed rule marks the threshold; in the grouped order the gaps separate " +
-    "runs. Hover a cell (or focus the matrix and use the arrow keys) for its value.";
+    "runs, and in the iteration order they separate iterations. With a colour range other than 0–1, the same colour " +
+    "means a different value on different settings. Hover a cell (or focus the matrix and use the arrow keys) for its value.";
   const rl = $("rewardLegend"); rl.replaceChildren();
   for (const r of [...new Set(D.models.map((m) => m.reward))]) {
     const s = document.createElement("span"), sw = document.createElement("i");
@@ -363,6 +393,7 @@ function init() {
   const sl = $("layer"); sl.max = L - 1; sl.value = state.layer;
   sl.addEventListener("input", () => { state.layer = +sl.value; render(); });
   document.querySelectorAll("input[name=order]").forEach((r) => r.addEventListener("change", () => { state.order = r.value; render(); }));
+  document.querySelectorAll("input[name=range]").forEach((r) => r.addEventListener("change", () => { state.range = r.value; render(); }));
   $("thr").addEventListener("change", () => {
     const v = Math.min(100, Math.max(1, +$("thr").value || 80)); $("thr").value = v;
     state.thr = v / 100; means = groupMeans(state.thr); render();
