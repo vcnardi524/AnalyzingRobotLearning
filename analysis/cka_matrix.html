@@ -12,7 +12,8 @@
   --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
   --reward-base: #8c8b86; --reward-distance: #00b894; --reward-semantic: #f47230; --reward-other: #6a4ce2;
   --g-hh: #6a4ce2; --g-ll: #ee7fac; --g-hl: #f2a600;
-  --ramp: #cce3fd,#b6d5f8,#9dc8f7,#84b9f3,#6aabf1,#519ced,#338ced,#257de0,#2370cd,#1b64be,#1757ac,#0f4a96,#0e3d7e;
+  /* fixed 0 -> 1: red (0) -> neutral gray (0.5) -> blue (1) */
+  --ramp: #8c1d1e,#b52728,#d63a3b,#ec4647,#f27576,#f6a3a3,#efefef,#9dc8f7,#6aabf1,#338ced,#2370cd,#1757ac,#0e3d7e;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) .viz-root {
@@ -22,7 +23,7 @@
     --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
     --reward-base: #8c8b86; --reward-distance: #00a888; --reward-semantic: #e76624; --reward-other: #9887ef;
     --g-hh: #9887ef; --g-ll: #e24d8b; --g-hl: #d28e05;
-    --ramp: #0e3d7e,#0f4a96,#1757ac,#1b64be,#2370cd,#257de0,#338ced,#519ced,#6aabf1,#84b9f3,#9dc8f7,#b6d5f8,#cce3fd;
+    --ramp: #fbd0d0,#f6a3a3,#f27576,#eb6263,#b84243,#7a2d2e,#383838,#1b3f6b,#1d5ba3,#2f7fd8,#6aabf1,#9dc8f7,#cce3fd;
   }
 }
 :root[data-theme="dark"] .viz-root {
@@ -32,7 +33,7 @@
   --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
   --reward-base: #8c8b86; --reward-distance: #00a888; --reward-semantic: #e76624; --reward-other: #9887ef;
   --g-hh: #9887ef; --g-ll: #e24d8b; --g-hl: #d28e05;
-  --ramp: #0e3d7e,#0f4a96,#1757ac,#1b64be,#2370cd,#257de0,#338ced,#519ced,#6aabf1,#84b9f3,#9dc8f7,#b6d5f8,#cce3fd;
+  --ramp: #fbd0d0,#f6a3a3,#f27576,#eb6263,#b84243,#7a2d2e,#383838,#1b3f6b,#1d5ba3,#2f7fd8,#6aabf1,#9dc8f7,#cce3fd;
 }
 html, body { margin: 0; }
 .viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
@@ -85,10 +86,6 @@ svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; }
       <label><input type="radio" name="order" value="success" checked> by benchmark success</label>
       <label><input type="radio" name="order" value="grouped"> reward → seed → iteration</label>
     </fieldset>
-    <fieldset><legend>Colour range</legend>
-      <label><input type="radio" name="range" value="shared" checked> same for all layers</label>
-      <label><input type="radio" name="range" value="layer"> fitted to this layer</label>
-    </fieldset>
     <div><label for="thr">Success threshold</label> <input id="thr" type="number" min="1" max="100" step="1" value="80"> %</div>
   </div>
 
@@ -101,7 +98,7 @@ svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; }
   <div class="card">
     <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 8px;">
       <div class="legend-row" id="rewardLegend"></div>
-      <div class="scale"><span id="scaleMin"></span><canvas id="scaleBar" width="160" height="10"></canvas><span>1.00</span>
+      <div class="scale"><span>0</span><canvas id="scaleBar" width="160" height="10"></canvas><span>1</span>
         <span>linear CKA</span> <button id="csv">Download this layer (CSV)</button></div>
     </div>
     <canvas id="matrix" tabindex="0" aria-label="CKA matrix: use the arrow keys to move between cells"></canvas>
@@ -114,7 +111,7 @@ svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; }
 const D = /*__DATA__*/null;
 const M = D.models.length, L = D.n_layers;
 const $ = (id) => document.getElementById(id);
-const state = { layer: L - 1, order: "success", range: "shared", thr: 0.8, cursor: null };
+const state = { layer: L - 1, order: "success", thr: 0.8, cursor: null };
 const css = (name) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
 
 // ---------------------------------------------------------------- colour scale
@@ -131,13 +128,6 @@ function colorAt(t, ramp) {
   const c = ramp[i].map((v, k) => Math.round(v + f * (ramp[i + 1][k] - v)));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
-function offDiagMin(layer) {
-  let m = 1;
-  const C = D.cka[layer];
-  for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) if (i !== j && C[i][j] < m) m = C[i][j];
-  return m;
-}
-const sharedMin = Math.floor(Math.min(...Array.from({ length: L }, (_, l) => offDiagMin(l))) * 20) / 20;
 
 // ---------------------------------------------------------------- groups by success
 function groups(thr) {
@@ -178,10 +168,9 @@ function drawMatrix() {
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = css("--surface-1"); ctx.fillRect(0, 0, W, H);
-  const ramp = rampColors(), lo = state.range === "shared" ? sharedMin : offDiagMin(state.layer);
-  const span = Math.max(1e-6, 1 - lo), gap = cell >= 8 ? 1 : 0;
+  const ramp = rampColors(), gap = cell >= 8 ? 1 : 0;
   for (let a = 0; a < M; a++) for (let b = 0; b < M; b++) {
-    ctx.fillStyle = colorAt((C[ord[a]][ord[b]] - lo) / span, ramp);
+    ctx.fillStyle = colorAt(C[ord[a]][ord[b]], ramp)  /* fixed scale: 0 -> 1 */;
     ctx.fillRect(lw + b * cell, lw + a * cell, cell - gap, cell - gap);
   }
   // group separators (grouped order) / success threshold (success order)
@@ -221,7 +210,6 @@ function drawMatrix() {
   // colour legend
   const sb = $("scaleBar"), sctx = sb.getContext("2d");
   for (let x = 0; x < sb.width; x++) { sctx.fillStyle = colorAt(x / (sb.width - 1), ramp); sctx.fillRect(x, 0, 1, sb.height); }
-  $("scaleMin").textContent = lo.toFixed(2);
 }
 
 function showTip(a, b, clientX, clientY) {
@@ -375,7 +363,6 @@ function init() {
   const sl = $("layer"); sl.max = L - 1; sl.value = state.layer;
   sl.addEventListener("input", () => { state.layer = +sl.value; render(); });
   document.querySelectorAll("input[name=order]").forEach((r) => r.addEventListener("change", () => { state.order = r.value; render(); }));
-  document.querySelectorAll("input[name=range]").forEach((r) => r.addEventListener("change", () => { state.range = r.value; render(); }));
   $("thr").addEventListener("change", () => {
     const v = Math.min(100, Math.max(1, +$("thr").value || 80)); $("thr").value = v;
     state.thr = v / 100; means = groupMeans(state.thr); render();

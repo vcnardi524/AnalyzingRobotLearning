@@ -205,7 +205,8 @@ def extra_labels_env(env: ShapedEnv) -> dict:
 def with_all_labels(states: list[dict]) -> tuple[list[dict], dict]:
     """(states with every label, every concept) for probe states of either view. Full-view states get the
     EXTRA_CONCEPTS labels recomputed here; partial-view states (analysis/probe_data_partial.py, "view":
-    "partial") already carry all of theirs."""
+    "partial") already carry all of theirs. Partial-view runbook states (analysis/full/geometry_inputs.py) carry
+    target_visible, which is added as a concept."""
     if states and states[0].get("view") == "partial":
         from analysis import probe_data_partial
 

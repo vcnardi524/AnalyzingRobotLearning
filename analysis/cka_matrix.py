@@ -14,7 +14,7 @@ Writes:
   cka_matrix.json   models (tag, reward, seed, iteration, success, label) and cka[layer][i][j]
   cka_matrix.html   self-contained page: one square matrix (rows = columns = models), a slider over the layers,
                     ordering by benchmark success or grouped (reward -> seed -> iteration), hover readout of
-                    every cell, colour range shared by all layers or fitted to the shown layer, CSV export
+                    every cell, fixed colour scale 0 (red) -> 1 (blue), CSV export
   cka_matrix_L<layer>.png   static versions for a few layers (ordered by success)
   groups_thr<T>.json / .png per layer, the mean CKA over pairs of DIFFERENT models: both >= T% success, both < T%,
                     and one of each (--threshold, default 80; the page recomputes it for any threshold)
