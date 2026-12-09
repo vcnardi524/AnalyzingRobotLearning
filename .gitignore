@@ -2,8 +2,15 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-results/*
-!results/figures/
+# results/: data stays local; figures (PNG) and the self-contained HTML pages are committed
+results/**
+!results/**/
+!results/**/*.png
+!results/**/*.html
+!results/figures/**
+# PCA pictures from probe_geometry: hundreds of MB, kept local
+results/**/pca2d/
+results/**/pca3d/
 experiments/runs.tsv
 runs/
 train_runs/
