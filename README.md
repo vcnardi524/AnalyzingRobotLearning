@@ -123,11 +123,8 @@ copy). The step-by-step recipes for both studies, V100 notes and the experiment 
 ## Team
 
 | | contribution |
-|---|---|
-| Victor | the baseline agent, the launcher, 1.5B and 3B training, curriculum code, the 1.5B analyses, probe geometry and the all-pairs CKA matrix |
-| Salaar | 7B training (full and partial view), probing, the controlled designs, running the analyses, the report template |
-| Shriaan | the representation-analysis runbook (the plan and its decision rule) |
-| Sandra | the tabular reward-shaping study (branch `sandra`) |
+|---|---|---|---|
+| Victor Nardi (MS) | Salaar Saraj (PhD) | Shriaan Alshriaan (MS) | Sandra Zelen (Phd) |
 
 ## Acknowledgments
 
