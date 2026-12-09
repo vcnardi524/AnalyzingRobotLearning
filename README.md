@@ -121,10 +121,10 @@ copy). The step-by-step recipes for both studies, V100 notes and the experiment 
 [docs/running_experiments.md](docs/running_experiments.md).
 
 ## Team
-
-| | contribution |
-|---|---|---|---|
-| Victor Nardi (MS) | Salaar Saraj (PhD) | Shriaan Alshriaan (MS) | Sandra Zelen (Phd) |
+- Victor Nardi (MS)
+- Salaar Saraj (PhD)
+- Shriaan Alshriaan (MS)
+- Sandra Zelen (Phd)
 
 ## Acknowledgments
 
