@@ -1,6 +1,6 @@
 """Rollout collection with the CURRENT policy, reusing the baseline loop.
 
-Trajectories come out in exactly the episodes.jsonl format documented in the README, plus
+Trajectories come out in exactly the episodes.jsonl format documented in docs/environment_and_prompts.md, plus
 ``step["info"]`` with the shaped-reward terms. Everything that reads baseline results also reads
 training rollouts.
 """

@@ -1,5 +1,7 @@
 # Representation analysis of the 1.5B GRPO runs (full and partial view)
 
+**Results (Dec 9): [results_1p5b.md](results_1p5b.md).** This page describes the setup.
+
 Salaar's 7B probing and reward-vs-seed analyses ([probing.md](probing.md)), applied to the Qwen2.5-1.5B runs of
 `experiments/pickupdist_1p5b_grpo.json`. Every run learned the task (greedy success on 50 unseen rooms):
 

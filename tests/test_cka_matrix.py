@@ -123,3 +123,23 @@ def test_layer_without_variation(fake_root, tmp_path):
     assert np.isnan(C[0]).all() and np.isfinite(C[1:]).all()
     g = json.load(open(os.path.join(out, "groups_thr80.json")))
     assert g["hh"]["mean"][0] is None and g["hh"]["mean"][2] is not None
+
+
+def test_reward_gap(fake_root, tmp_path):
+    from analysis import cka_reward_gap
+
+    out = str(tmp_path / "out")
+    cka_matrix.main(["--root", fake_root, "--tags", "s0,s1", "--out", out, "--png-layers", "0"])
+    gap_dir = str(tmp_path / "gap")
+    cka_reward_gap.main(["--from", out, "--out", gap_dir, "--layers", "1,2"])
+    g = json.load(open(os.path.join(gap_dir, "reward_gap.json")))
+    assert g["iterations"] == ITS and g["n_splits"] == 3      # 2 vs 2 runs: 3 distinct partitions
+    res = json.load(open(os.path.join(out, "cka_matrix.json")))
+    C, M = np.array(res["cka"]), res["models"]
+    k = {(m["reward"], m["seed"]): i for i, m in enumerate(M) if m["iteration"] == 80}
+    same = np.mean([C[2, k[("distance", "s0")], k[("distance", "s1")]], C[2, k[("semantic", "s0")], k[("semantic", "s1")]]])
+    cross = np.mean([C[2, k[(a, "s0")], k[(b, "s1")]] for a, b in (("distance", "semantic"), ("semantic", "distance"))] +
+                    [C[2, k[("distance", s)], k[("semantic", s)]] for s in ("s0", "s1")])
+    assert abs(g["gap"][2][-1] - (same - cross)) < 1e-4
+    assert 1 / 3 - 1e-3 <= g["p"][2][-1] <= 1
+    assert os.path.exists(os.path.join(gap_dir, "reward_gap.png"))

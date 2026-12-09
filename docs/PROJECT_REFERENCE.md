@@ -2,6 +2,8 @@
 
 The complete record of the CS291K project: what we did, every result we got (including the null, weak and failed ones), and how far each can be trusted. State of the project: 2026-12-07.
 
+> **Update (2026-12-09):** the 1.5B analyses finished after this document was written; they show a late-layer reward effect in the full view that the 7B did not. See [results_1p5b.md](results_1p5b.md).
+
 ## How to use this document
 
 | You want | Read |

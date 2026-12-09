@@ -165,7 +165,7 @@ checkpoint   at schedule iterations: keep adapter + greedy eval on seeds 0-49
 | `__main__.py` | The task entry point (was `train.py`): the loop, output layout, resume, a time budget that stops cleanly and resumably (exit 3), and a no-signal stop (exit 4 after 3 iterations in a row with nothing to train on). vLLM starts before the learner so it sizes its memory pool correctly. |
 
 ### 3.3 Launching on styx: `run.sh` + `slurms/`
-Training originally had its own launcher (`train.sh`, `slurms/resolve_train.py`, `slurms/_train.slurm`). On 2026-11-20 it was folded into the one launcher every task uses (see the README):
+Training originally had its own launcher (`train.sh`, `slurms/resolve_train.py`, `slurms/_train.slurm`). On 2026-11-20 it was folded into the one launcher every task uses (see docs/running_experiments.md):
 
 | File | What it does |
 |---|---|

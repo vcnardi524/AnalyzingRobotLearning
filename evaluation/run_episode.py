@@ -154,7 +154,7 @@ def run_groups(
 
     Rollout i of a group samples with seed sample_seed_base + i, exactly as in run_group, so a group
     gives the same trajectories whether it runs alone or batched with others (up to batch-dependent
-    GPU numerics, see the README on reproducibility).
+    GPU numerics, see docs/running_experiments.md on reproducibility).
     """
     cfg = cfg or EpisodeConfig()
     rollouts = [_Rollout(env_factory(), env_seed, i, base + i, group_id, cfg.obs_format, cfg.history_format)
