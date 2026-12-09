@@ -43,7 +43,7 @@ Words like *CKA*, *probe* and *permutation test* are explained in [Part B](#part
 5. **Runs differ mainly by luck early in training.** After the first updates some runs stop using the pickup action and fall to 0%. Most recover. One never did.
 6. **RL re-weights what is already there.** Weight updates from different seeds point in unrelated directions (cosine 0.00), yet the changes they cause inside the model are similar (cosine 0.41), and so are the decisions (same top action in 87% of states).
 7. **The information stays, but the directions that read it move.** Probes refitted after training work as well as before. The untrained model's own probe for "which way am I facing?" drops from 99.7% to 73%.
-8. **The skill rests on two hints.** Delete each object's relative position from the prompt and success falls from 81% to 29%. Delete the "directly in front of you" line and it falls to 0.4%.
+8. **The skill rests on two hints.** Delete each object's relative position from the prompt and success falls from 81% to 29%. Delete the "directly in front of you" line and it falls to 0.4%. When a hint contradicts the coordinates, the models follow the hint.
 9. **Known but not used.** "An object blocks the direct route" is readable inside the model, yet trained full-view models solve 5% of blocked rooms against 72% of open ones.
 10. **The partial view is the exception.** Late in training the distance runs give much more weight to "is the target in view?" (55% of the variance at layer 24, against 31% for semantic and 24% untrained).
 11. **Why the reward matters so little.** We scored all 156,928 training games with both rewards. Whenever at least one attempt in a room succeeds, both rewards push the model almost the same way. They disagree when every attempt fails.
@@ -81,6 +81,8 @@ Trust labels:
 | 13 | The decision-point state is causal | mission-swap patching, 4/4 models q < 0.05 | Solid but small effect | [C6](#c6-the-runbook-stricter-tests-in-the-full-view) |
 | 14 | Sparse autoencoder | 76–78% dead features, limit 20% | Failed | [D](#part-d-what-failed-and-what-we-corrected) |
 | 15 | Skill depends on two prompt hints | 81% → 29% / 0.4% / 0.1% | Solid for "relies on" | [C7](#c7-the-skill-rests-on-two-hints) |
+| 34 | When a hint contradicts the coordinates, models follow the hint | turns to the false side 81%; false coordinates ignored (84% vs 84%) | Solid | [C7](#c7-the-skill-rests-on-two-hints) |
+| 35 | Reward agreement follows success within runs, but doesn't grow over full-view training | rho 0.51 / 0.56, p = 0.002; cosine 0.69 → 0.58 | Solid | [C15](#c15-why-does-the-reward-matter-so-little) |
 | 16 | Obstacles known but not used | AUC 0.89; 5% vs 72% success | Exploratory, 16 blocked rooms | [C8](#c8-obstacles-known-but-not-used) |
 | 17 | Models fail in the same rooms | same result in 93% of rooms, 69% expected | Solid | [C9](#c9-different-weights-similar-models) |
 | 18 | Partial view: runs separate by reward late | CKA gap +0.075, p = 0.016 (uncorrected) | Exploratory | [C10](#c10-partial-view-a-possible-reward-effect) |
@@ -96,6 +98,7 @@ Trust labels:
 | 28 | Distance shaping keeps the optimum, semantic doesn't | semantic changes it in 7–8 of 10 rooms | Reported (exact computation) | [C14](#c14-the-tabular-study-exact-optima-and-q-learning) |
 | 29 | Distance shaping speeds up Q-learning | 83.8% vs 72.1% success at 50k steps | Reported | [C14](#c14-the-tabular-study-exact-optima-and-q-learning) |
 | 30 | On the same games, the two rewards send similar training signals when any attempt succeeds | cosine 0.91–0.98 full, 0.90–0.97 partial; 0.03 / 0.24 when all 8 fail | Solid | [C15](#c15-why-does-the-reward-matter-so-little) |
+| 36 | On the same games, the two rewards' weight gradients agree when any attempt succeeds | cosine 0.97 full, 0.95 partial; all rooms 0.83 / 0.94 | Solid for rooms with a success (0.92–1.00 at every checkpoint, mean over runs); over all rooms it is mixed at iteration 32 in the full view | [C15](#c15-why-does-the-reward-matter-so-little) |
 | 31 | Models don't follow their own reward where the rewards disagree | 144 conflict rooms; semantic regret p = 0.29 / 0.66 / 0.48 | Null | [C15](#c15-why-does-the-reward-matter-so-little) |
 | 32 | The partial-view gap is a stretched "target in view?" split | gap +0.075 → +0.004 once removed, fitted on other rooms | Exploratory | [C15](#c15-why-does-the-reward-matter-so-little) |
 | 33 | Ten models solve little more than one | 81% → 88% of rooms full view; independent failures would give 100% | Solid | [C15](#c15-why-does-the-reward-matter-so-little) |
@@ -408,11 +411,15 @@ Both seeds show "significant" effects, and they disagree. The same happens in se
 | **Control: training stage, iteration 4 vs 32** | **0.82–0.86, 16–18 of 20 right, p = 0.032** (the smallest possible) | the test can find a real signal |
 | **Control: which seed is this?** | **1.00** (chance 0.2) | every run has its own fingerprint |
 | Same top action | 0.870 vs 0.871, p = 0.57 | same decisions |
-| Neighbourhood similarity (CKNNA) | 0.942 vs 0.947 | nothing |
+| Neighbourhood similarity (CKNNA), layer 24 | 0.942 vs 0.947, p = 0.87 | nothing |
 
 One control is weaker than it looks. The *reliability* version of the training-stage control reached only 0.32 (p = 0.16) in the main design, so that particular test has limited power. The classifier control is the convincing one.
 
 ![reward vs stage](../results/figures/reward_vs_stage.png)
+
+CKNNA in both views (the partial view is [C10](#c10-partial-view-a-possible-reward-effect); p-values not corrected):
+
+![CKNNA](../results/figures/cknna_same_vs_cross.png)
 
 ### Stronger contrast (4× shaping, 3 + 3 runs)
 Reliability −0.04 (p = 0.43), CKA 0.819 same vs 0.852 different (p = 0.75), classifier 0.28–0.50 at layers 19–28. At layer 13 the classifier got 5 of 6 runs right, with p = 0.14. With 3 seeds that is the smallest p possible in this test, so it is a weak design.
@@ -440,7 +447,7 @@ Data: [D3](PROJECT_REFERENCE_DATA.md#d3)–[D9](PROJECT_REFERENCE_DATA.md#d9).
 
 **Where the change is.** CKA between untrained and trained models (iteration 32) is 0.99 over layers 1–13 and 0.55–0.77 over layers 18–28, depending on the run.
 
-![CKA by layer](../results/figures/cka_by_layer.png)
+![CKA by layer, all seeds](../results/figures/cka_by_layer_all_seeds.png)
 
 **Early layers do change, by a constant.** Every run adds an offset there that is the same for all states. CKA ignores it. This corrected our first reading, that early layers were "untouched".
 
@@ -518,6 +525,25 @@ We removed sentences from the prompt at test time and replayed 250 rooms with th
 - **Relative positions are for steering. The "in front" line is the trigger for `PICKUP`.**
 - **The direction isn't computed inside.** With coordinates only, a probe reads the target's direction at 29% (chance 25%), against 65% with the hints. Untrained: 38% and 69%.
 - **What this doesn't show:** the models never trained without hints, so we know what they rely on, not what they could learn.
+
+**When a hint contradicts the coordinates, the models follow the hint.** Deleting text makes an unusual prompt, so we also kept every sentence and made one of them false (untrained model and the same 10 models; first action only; rooms never used in training):
+
+| Situation | Prompt | Untrained | After RL (range over runs) |
+|---|---|---|---|
+| Best move is to turn toward the target (796 states) | normal: turns to the real side | 85% | 81% (72–87) |
+| | **target's left/right swapped, coordinates true: turns to the false side** | 83% | **81%** (72–88) |
+| | another object's left/right swapped (control): turns to the real side | 82% | 81% (73–87) |
+| Same, where the mirrored cell is free (98 states) | **coordinates false, hint true: turns to the side the hint says** | 87% | **84%** (78–90) |
+| Target directly in front (454 states) | normal: picks up | 38% | 99% (93–100) |
+| | **"in front" line says "empty floor": picks up** | 17% | **18%** (0–50) |
+| Nothing in front (719 states) | normal: picks up | 0% | 0% |
+| | **"in front" line names the target: picks up** | 5% | **90%** (62–100) |
+| | "in front" line names a wrong object (control): picks up | 0% | 0% (0–4) |
+
+- **Turning follows the left/right phrase and ignores the coordinates,** before RL as much as after. RL did not create this shortcut.
+- **RL did create the pickup rule:** "the line in front names the target, so pick up" (5% → 90% when the line is false).
+- **It is selective:** false statements about other objects change almost nothing.
+- **No reward difference** (p = 0.10–1.00).
 
 ![hints](../results/figures/paper_hints.png)
 
@@ -742,7 +768,7 @@ Read on that branch: `docs/final_findings.md`, `docs/general_theory.md`, `docs/c
 
 ## C15. Why does the reward matter so little?
 
-Four analyses on saved data, run on Dec 7 after an AI-written review of this document suggested them. The main measures were fixed in the code before we saw results. No new training and no GPU.
+Four analyses on saved data, run on Dec 7 after an AI-written review of this document suggested them. The main measures were fixed in the code before we saw results. No new training and no GPU. The gradient comparison below came later the same day and did use a GPU.
 
 ![reward signal](../results/figures/paper_reward_signal.png)
 
@@ -770,6 +796,22 @@ Where they agree depends on how the 8 attempts in a room went:
 - **It doesn't explain the partial-view effect.** There the two signals are more alike, yet the representations separate. The views use different advantage rules, so their cosines aren't directly comparable.
 - **4× shaping barely changes it** (cosine 0.63 full, 0.81 partial), because advantages are rescaled within each group.
 - **Limit:** this compares signals on fixed games. With another reward the model would have played other games.
+
+### The weight gradients agree too
+Similar advantages don't guarantee similar weight updates, so we measured the gradients. For 20 independent runs and checkpoints 1, 4, 8, 16 and 32, we took games that the checkpoint itself had played (up to 48 model calls per room) and computed the LoRA gradient under each reward. Cosine, mean over runs:
+
+| Rooms | Full view | Partial view |
+|---|---|---|
+| **All rooms** | **0.83** (runs 0.57–0.93) | **0.94** (0.84–0.99) |
+| At least one success | 0.97 | 0.95 |
+| All 8 attempts fail | −0.23 (21 batches) | 0.31 (11 batches) |
+| Control: semantic advantages shuffled within the room, all rooms | 0.03 | 0.17 |
+
+- **Not uniform over training.** Full view: 0.79, 0.82, 0.93, 0.99 at checkpoints 1, 4, 8, 16, then 0.53 at 32, with runs from −1 to 1. Two of the 10 runs had no usable signal there. Partial view: 0.89–0.98 throughout.
+- **The all-lost numbers are weak.** They come from few batches and vary widely between runs.
+- **Which rooms are sampled matters far more than which reward.** Under one reward, the gradients of two halves of the rooms have cosine of only −0.08 to 0.20.
+- **Check:** recomputed log-probabilities match the stored ones (largest mean gap 0.021, limit 0.05).
+- **Limit:** these are raw gradients on sampled games, not the full training step (clipped Adam on shuffled minibatches), and nothing after iteration 32 was measured.
 
 ### Where the rewards want different routes, the models don't follow their own
 Sandra's exact solver, applied to our 250 test rooms (undiscounted; it reproduces the published result for rooms 0–9):
@@ -815,7 +857,23 @@ We fitted the effect of known task variables on one set of rooms and removed it 
 - **Mixing rewards doesn't add variety:** a distance and a semantic model solve 84.3% together, and two with the same reward 84.2% (p = 0.25). Partial view: 93.9% vs 94.0% (p = 0.74).
 - **Full-view failures are very short loops.** In 61% of the 477 failed games the model ends up repeating an action that changes nothing, and in 37% it alternates between two states. A failed 49-step game visits only 4.7 different states on average, and only 6.7% ever face a target.
 
-**Suggested but not run,** because they need a GPU and other people's jobs held them: changing one action in a loop to see if the model recovers, prompts whose hints contradict the coordinates, and action confidence around training collapses.
+### Does agreement between the rewards grow as the agent improves?
+We expected a loop: more skill, more wins, more similar signals, more similar models. The data support only part of it (20 independent runs; main test fixed in advance).
+
+- **Yes, within a run.** Iterations with more wins have more similar signals in all 20 runs (mean Spearman correlation 0.51 full view, 0.56 partial view; p = 0.002 each). Part of this is mechanical: fewer groups are complete failures.
+- **No, over full-view training.** The overall cosine goes from 0.69 (iterations 1–4) to 0.75 (5–8) and down to 0.58 (49–80). Rooms where every attempt fails supply 65% of the remaining distance signal late in training, against 43% at the start. In the partial view it stays at 0.81–0.88.
+
+**Where the agreement comes from** (cosine over all groups):
+
+| Advantages computed with | Full view | Partial view |
+|---|---|---|
+| everything, as trained | 0.66 | 0.85 |
+| shaping only (shared success reward removed) | 0.43 | 0.68 |
+| no division by the group's standard deviation | 0.90 | 0.93 |
+
+Both the shared success reward and the shaping itself create agreement. GRPO's normalization *lowers* it overall, because it gives groups where everyone failed as much weight as the others.
+
+**Suggested but not run:** changing one action in a loop to see if the model recovers, and action confidence around training collapses.
 
 Data: [D21](PROJECT_REFERENCE_DATA.md#d21).
 
@@ -921,7 +979,7 @@ Data: [D21](PROJECT_REFERENCE_DATA.md#d21).
 | [analysis/full/](../analysis/full/README.md) | the runbook, partial view, time course, steering, games, hints |
 | [analysis/project_reference.py](../analysis/project_reference.py) | builds the data appendix |
 | [experiments/](../experiments/) | one JSON file per experiment, each with notes |
-| [tests/](../tests/) | 204 tests, CPU only |
+| [tests/](../tests/) | 205 tests, CPU only |
 | [results/figures/](../results/figures/) | all summary graphs (in git) |
 | `results/` (the rest) | raw results, on styx only: training runs, hidden states, reports |
 | [report/main.tex](../report/main.tex) | the report template |
@@ -935,13 +993,13 @@ Data: [D21](PROJECT_REFERENCE_DATA.md#d21).
 | C2 partial-view training | `pickupdist_7b_partial{,_semantic,_seeds}` | `results/pickupdist_7b_partial*/` | [D2](PROJECT_REFERENCE_DATA.md#d2) |
 | C4–C5 | `probing`, `probing_v2`, `representation_controls` | `results/probing/`, `results/report/` | [D3](PROJECT_REFERENCE_DATA.md#d3)–[D7](PROJECT_REFERENCE_DATA.md#d7) |
 | C6 | `representation_analysis_shriaan*` | `results/representation_analysis_shriaan*/` | [D8](PROJECT_REFERENCE_DATA.md#d8), [D9](PROJECT_REFERENCE_DATA.md#d9) |
-| C7 | `hint_ablation` | `results/hint_ablation_20261206/` | [D16](PROJECT_REFERENCE_DATA.md#d16) |
+| C7 | `hint_ablation`, `hint_conflict` | `results/hint_ablation_20261206/`, `results/hint_conflict/` | [D16](PROJECT_REFERENCE_DATA.md#d16), [D21](PROJECT_REFERENCE_DATA.md#d21) |
 | C8 | `analysis/full/{games,game_findings,know_vs_do}.py` | `results/{games,know_vs_do}_20261206/` | [D16](PROJECT_REFERENCE_DATA.md#d16) |
 | C9 | `analysis/full/{conclusive,why,transfer}.py` | `results/representation_{conclusive,why}_20261204/` | [D13](PROJECT_REFERENCE_DATA.md#d13), [D14](PROJECT_REFERENCE_DATA.md#d14) |
 | C10 | `representation_analysis_partial5`, `representation_timecourse`, `representation_analysis_{steer,stitch}` | `results/representation_*/` | [D10](PROJECT_REFERENCE_DATA.md#d10)–[D15](PROJECT_REFERENCE_DATA.md#d15) |
 | C11 | `probing_fine`, `probe_geometry_7b`, `probe_geometry_7b_fine` | `results/probe_geometry_7b*/` | [D17](PROJECT_REFERENCE_DATA.md#d17) |
 | C12 | `cka_matrix_7b` | `results/cka_matrix_7b_v2/` | [D18](PROJECT_REFERENCE_DATA.md#d18) |
-| C15 | `analysis/full/{reward_signal,reward_conflict,residual_geometry,shared_failures}.py` (run directly, CPU) | `results/{reward_signal,reward_conflict,residual_geometry,shared_failures}_20261207/` | [D21](PROJECT_REFERENCE_DATA.md#d21) |
+| C15 | `analysis/full/{reward_signal,reward_signal_parts,reward_conflict,residual_geometry,shared_failures}.py` (run directly, CPU), `gradient_alignment` (GPU) | `results/{reward_signal,reward_conflict,residual_geometry,shared_failures}_20261207/`, `results/gradient_alignment_v2/` | [D21](PROJECT_REFERENCE_DATA.md#d21) |
 | C13 | `pickupdist_{1p5b,3b}_grpo`, `*_1p5b*` | on pod | – |
 | C14 | branch `sandra` | that branch's `artifacts/` | [D19](PROJECT_REFERENCE_DATA.md#d19) |
 

@@ -129,6 +129,15 @@ A classifier that predicts the reward of held-out runs from layer 24 scores 0.51
 partial view ($p=0.24$); chance is 0.5. In the full view, the same kind of classifier separates early from late checkpoints with
 accuracy 0.86 ($p=0.032$), so it can detect a real difference.
 
+\begin{figure}[h]\centering
+\includegraphics[width=.9\linewidth]{cknna_same_vs_cross.png}
+\caption{Similarity of local neighborhoods (CKNNA, $k=10$) between pairs of runs. Each dot is a pair, and lines are means. $p$-values are one-sided
+run-level permutation tests, not corrected for the number of layers.}
+\label{fig:cknna}
+\end{figure}
+CKNNA, which compares only each state's nearest neighbors, gives the same picture (Figure~\ref{fig:cknna}). At layer 24, same-reward and different-reward pairs
+score 0.942 and 0.947 in the full view ($p=0.87$), and 0.924 and 0.881 in the partial view ($p=0.016$).
+
 \paragraph{One seed would have misled us.} With seed 0, a linear probe decoded the target's direction better from the distance
 model than from the semantic one ($+6.7$ points, 95\% CI $[4.2, 9.0]$ over rooms). With seed 1 the sign flipped ($-3.4$,
 $[-5.8, -0.9]$).
@@ -136,9 +145,10 @@ $[-5.8, -0.9]$).
 
 \subsection{RL changes the same parts of the model in every run}
 \begin{figure}[h]\centering
-\includegraphics[width=.7\linewidth]{cka_by_layer.png}
-\caption{CKA between models by layer (full view, seed 0 only, iteration 80). RL changes the state-dependent geometry mostly after
-layer 14, and the two trained models stay closer to each other than to the untrained one.}
+\includegraphics[width=.75\linewidth]{cka_by_layer_all_seeds.png}
+\caption{CKA between models by layer (full view, 5 distance and 5 semantic runs, iteration 32). Lines are means and bands are $\pm1$ standard
+deviation over pairs of runs. RL changes the state-dependent geometry mostly after layer 13. In the later layers, trained models are on average closer to each other than to the
+untrained one, and pairs with different rewards are about as alike as pairs with the same reward.}
 \label{fig:layers}
 \end{figure}
 In the full view at layer 24, the untrained model's top 8 principal directions (of 3584) hold 41\% (distance) and 33\% (semantic) of the state-dependent change
@@ -201,6 +211,42 @@ These models also fail differently: 70\% of their failed games end because the m
 \texttt{GO\_TO blue box}. We excluded malformed outputs from the partial-view training data.
 \todo{Interpret.}
 
+\subsection{Why does the reward matter so little?}
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{paper_reward_signal.png}
+\caption{Left: cosine between the advantages that the distance and the semantic reward assign to the same training games, by how many of the 8
+attempts in a room succeeded. Dots are runs. Middle: games in the 144 held-out rooms where no semantic-optimal solution is a shortest one. Right: the partial-view reward gap
+before and after removing task variables fitted on other rooms.}
+\label{fig:signal}
+\end{figure}
+\paragraph{The optimizer sees similar signals when some attempt succeeds.} GRPO learns from advantages, not from rewards. We replayed all 156,928 training games of
+42 runs, scored each game with both rewards, and passed both through our training code. The replay reproduces the logged rewards and advantage statistics
+exactly. If at least one attempt in a room succeeds, the two advantages almost agree (mean cosine 0.91--0.98 in the full view, 0.90--0.97 in the partial view). If
+all 8 fail, they are nearly unrelated (0.03 and 0.24). Over all groups the cosine is 0.65 and 0.85.
+
+\paragraph{The gradients agree as well.} For 20 independent runs and checkpoints 1, 4, 8, 16 and 32, we took games that the checkpoint itself had played (up to 48 model calls per
+room) and computed the policy gradient of the LoRA weights under each reward. In rooms with at least one success, the two gradients have mean cosine 0.97 (full view)
+and 0.95 (partial view). Over all rooms it is 0.83 and 0.94, against 0.03 and 0.17 when the semantic advantages are shuffled within a room. In rooms where all 8 attempts fail it
+is $-0.23$ and $0.31$, but this rests on 21 and 11 batches and varies widely between runs. Agreement is not uniform over training: in the full view at iteration 32 the mean is 0.53,
+with runs from $-1$ to $1$ (8 runs; the other two had no usable signal). These are raw gradients on sampled games, not the full clipped Adam update.
+
+\paragraph{Agreement follows success, but does not grow over full-view training.} Within every one of the 20 independent runs, iterations with more successes have more similar
+signals (mean Spearman correlation 0.51 full view, 0.56 partial view; sign-flip $p=0.002$ each). Part of this is mechanical, because fewer groups fail completely.
+In the full view the overall cosine still falls from 0.69 (iterations 1--4) to 0.58 (49--80): late in training, most of the remaining distance signal comes from rooms where every attempt
+fails.
+
+\paragraph{Shared success reward and shaping both contribute.} Without the environment reward the cosine drops from 0.66 to 0.43 (full view) and from
+0.85 to 0.68 (partial view; independent runs only), so the two shaping terms agree partly on their own. Dividing by the group's standard deviation \emph{lowers} overall agreement (0.90 to 0.66 and 0.93 to 0.85),
+because it gives failed groups more weight.
+
+\paragraph{Models do not follow their own reward where the rewards disagree.} With an exact solver (undiscounted returns), the semantic-optimal solution is never
+a shortest one in 144 of the 250 held-out rooms. There, semantic-trained models play a semantic-optimal game in 0.3\% (full view) and 0.6\% (partial view) of cases, and lose as much semantic return as
+distance-trained ones ($p=0.29$ and $p=0.48$). This is not proof of equivalence.
+
+\paragraph{The partial-view gap is one variable.} After removing ``is the target in view?'', fitted on other rooms, the layer-24 reward gap falls from $+0.075$ to $+0.004$. A
+shuffled control leaves it at $+0.074$. This uses the same 10 runs in which we found the effect.
+\todo{Interpret. These signals are computed on fixed games: with another reward, the model would have played other games.}
+
 \subsection{In behavior (1): straight lines, not detours}
 \begin{figure}[h]\centering
 \includegraphics[width=.36\linewidth]{paper_example_blocked_room.png}\hfill
@@ -241,6 +287,10 @@ No ``in front of you'' line & 0.86 & 0.76 & 0.004 & 0.00 \\
 Neither & 0.40 & 0.07 & 0.001 & 0.00 \\\bottomrule
 \end{tabular}
 \end{table}
+\paragraph{False hints.} Deleting text makes an unusual prompt, so we also kept every sentence and made one false. We scored the first action of the same 10 models. If the
+target's ``left'' and ``right'' are swapped while its coordinates stay true, the models turn to the false side in 81\% of 796 states where turning is the best move, the same rate at which they turn correctly with a true
+prompt. If instead the coordinates are false and the hint is true, they still follow the hint (84\% of 98 states). If the ``in front of you'' line falsely names the target, they pick up in 90\% of 719 states (untrained: 5\%); if it names a wrong
+object, in 0\%. The untrained model already follows the left/right hint (83\%), so RL did not create that shortcut, but it did create the pickup rule.
 \todo{Interpret. The models never saw prompts without hints in training, so this shows what they rely on, not what they could learn.}
 
 \subsection{In behavior (3): different runs fail in the same rooms}
@@ -250,7 +300,8 @@ Neither & 0.40 & 0.07 & 0.001 & 0.00 \\\bottomrule
 \label{fig:rooms}
 \end{figure}
 Two trained full-view models get the same outcome in 93\% of rooms (69\% if their outcomes were independent). All 10 solve 68\% of
-the rooms, and none solves 12\%. Their LoRA weight updates are nonetheless nearly orthogonal when the seeds differ (cosine 0.00).
+the rooms, and none solves 12\%. One model solves 81\% of the rooms, and at least one of the 10 solves 88\%. Mixing rewards does not help: two models with different
+rewards solve as many rooms between them as two with the same reward (84.3\% vs 84.2\%). Their LoRA weight updates are nonetheless nearly orthogonal when the seeds differ (cosine 0.00).
 \todo{Interpret.}
 
 \subsection{What did not work}
